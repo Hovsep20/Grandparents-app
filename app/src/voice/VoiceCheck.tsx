@@ -7,11 +7,13 @@ import { microphoneName, startRecorder } from './recorder'
 import { bestTranscript, transcribeOnServer } from './serverStt'
 
 type Health = { speechRecognition?: string; ttsConfigured?: boolean; armenianVoice?: 'azure' | 'free' | 'free-downloading' | 'none'; sttConfigured?: boolean; assistantReachable?: boolean; localAssistant?: string }
+declare const __APP_VERSION__: string
+
 type Row = { ok: boolean; title: string; detail: string }
 
 function copy(language: 'hy' | 'ru') {
   return language === 'hy' ? {
-    title: 'Ձայնի ստուգում', intro: 'Ստուգեք, թե ինչն է աշխատում այս համակարգչում։',
+    title: 'Ձայնի ստուգում', version: 'Տարբերակ՝', intro: 'Ստուգեք, թե ինչն է աշխատում այս համակարգչում։',
     hyVoice: 'Հայերեն ձայն', ruVoice: 'Ռուսերեն ձայն', recognition: 'Խոսքի ճանաչում', assistant: 'Տատիկի օգնական (Qwen)',
     azure: 'Azure ձայնը միացված է։', device: (name: string) => `Սարքի ձայն՝ ${name}`,
     free: 'Անվճար հայերեն ձայն՝ աշխատում է այս համակարգչում, առանց բանալիների։',
@@ -30,7 +32,7 @@ function copy(language: 'hy' | 'ru') {
     heard: 'Լսեցի՝', nothing: 'Ոչինչ չճանաչվեց։',
     level: 'Ձայնի ուժգնություն', micDenied: 'Խոսափողը հասանելի չէ։ Թույլատրեք այն բրաուզերում։',
   } : {
-    title: 'Проверка голоса', intro: 'Проверьте, что работает на этом компьютере.',
+    title: 'Проверка голоса', version: 'Версия:', intro: 'Проверьте, что работает на этом компьютере.',
     hyVoice: 'Армянский голос', ruVoice: 'Русский голос', recognition: 'Распознавание речи', assistant: 'Помощник Татик (Qwen)',
     azure: 'Голос Azure подключён.', device: (name: string) => `Голос устройства: ${name}`,
     free: 'Бесплатный армянский голос: работает на этом компьютере, без ключей.',
@@ -133,6 +135,7 @@ export function VoiceCheck({ language, voice, speed }: { language: 'hy' | 'ru'; 
   return <section className="voice-check fam-section" aria-labelledby="voice-check-title">
     <h2 className="fam-heading" id="voice-check-title"><Volume2 aria-hidden="true" />{t.title}</h2>
     <p>{t.intro}</p>
+    <p className="voice-version">{t.version} {typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '?'}</p>
     <ul className="voice-check-list">
       {(rows ?? []).map(row => <li key={row.title} className={'fam-card ' + (row.ok ? 'fam-success' : 'fam-attention')}>
         <p className="fam-notice-text">{row.ok ? <CheckCircle2 aria-hidden="true" /> : <XCircle aria-hidden="true" />}<span><strong>{row.title}</strong><br />{row.detail}</span></p>
