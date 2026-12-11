@@ -111,3 +111,10 @@ Each day ends with a runnable demo, tests for changed behavior, and a note in DE
 - [x] Recognise Armenian speech without API keys with a free local Whisper model (browser recognition as backup).
 - [ ] Measure local recognition accuracy on real recordings of older speakers and tune the command parser for its mistakes.
 - [ ] Have native-speaking older adults rate the free voice's clarity against Azure.
+
+## Payments for older adults
+
+- [x] Summary with balance and Listen; bills sorted by due date with plain dates and due-soon badge.
+- [x] Unusual-amount warning, working family approval above the daily limit, receipts with Send to family, earlier months.
+- [x] Voice commands for pay (opens confirm), how much to pay, and card balance.
+- [ ] Test with older adults whether the unusual-amount warning and the approval wait are understood.

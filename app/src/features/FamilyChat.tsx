@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, Camera, Check, Mic, Pencil, Phone, Play, Send, ShieldAlert, ShieldCheck, ShieldX, Smile, Square, Video, Volume2, X } from 'lucide-react'
 import { create } from 'zustand'
+import { formatTime } from '../../../shared/i18n/dates'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { demoFamilyContacts } from '../../../shared/data/family'
 import {
@@ -126,8 +127,7 @@ export function chatLabels(language: Language) {
 }
 
 const contactName = (id: string) => demoFamilyContacts.find(contact => contact.id === id)?.name ?? id
-const clock = (iso: string, language: Language) => new Intl.DateTimeFormat(language === 'hy' ? 'hy-AM' : 'ru-RU',
-  { timeZone: 'Asia/Yerevan', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+const clock = (iso: string, _language: Language) => formatTime(iso)
 const duration = (seconds = 0) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
 
 type Draft = { kind: Extract<MessageKind, 'photo' | 'video' | 'voice'>; url: string; seconds?: number }

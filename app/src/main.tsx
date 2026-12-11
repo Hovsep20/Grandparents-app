@@ -8,13 +8,15 @@ import { design, tiles } from '../../shared/design-tokens'
 import { hy } from '../../shared/strings/hy'
 import { ru } from '../../shared/strings/ru'
 import { isTimeQuestion } from '../../shared/voice/normalize'
+import { formatDate, formatTime } from '../../shared/i18n/dates'
 import { VoiceInput } from './voice/VoiceInput'
 import { VoiceCheck } from './voice/VoiceCheck'
 import { FamilyCalls } from './features/FamilyCalls'
 import { FamilyChat, useUnreadCount } from './features/FamilyChat'
 import { parseWriteCommand } from '../../shared/chat/family-tools'
 import { demoFamilyContacts } from '../../shared/data/family'
-import { Bills } from './features/Bills'
+import { Payments, paymentAnswer, useDueSoonCount } from './features/Payments'
+import { parsePaymentCommand } from '../../shared/payments/payments'
 import { FamilyDashboard } from './features/FamilyDashboard'
 import { ScamShield } from './features/ScamShield'
 import { CalmMode, isCalmTrigger } from './features/CalmMode'
@@ -43,8 +45,6 @@ function updateSharingPreference(enabled: boolean) {
   void publishFamilyEvent(enabled ? 'sharing-started' : 'sharing-paused', current.sharing)
 }
 const icons = [Users, ReceiptText, Camera, HeartPulse, Landmark, LifeBuoy]
-const date = (locale: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Yerevan', ...options }).format(new Date())
 
 async function answerQuestion(phrase: string) {
   const { language } = usePreferences.getState()
@@ -52,7 +52,7 @@ async function answerQuestion(phrase: string) {
   const command = sharingCommand(phrase)
   if (command === 'pause') { updateSharingPreference(false); return t.sharingPaused }
   if (command === 'resume') { updateSharingPreference(true); return t.sharingResumed }
-  if (isTimeQuestion(phrase)) return t.time + ' ' + date(language, { hour: '2-digit', minute: '2-digit' })
+  if (isTimeQuestion(phrase)) return t.time + ' ' + formatTime(new Date())
   try {
     const result = await fetch('/api/assistant', {
       method: 'POST',
@@ -75,6 +75,7 @@ function App() {
   const [calmOpen, setCalmOpen] = useState(false)
   const location = useLocation()
   const unreadChats = useUnreadCount()
+  const billsDueSoon = useDueSoonCount()
   const navigate = useNavigate()
   const handleQuestion = (phrase: string) => {
     if (isCalmTrigger(phrase, language)) {
@@ -91,6 +92,12 @@ function App() {
       return Promise.resolve(language === 'hy'
         ? `Պատրաստ է՝ ${name}։ «${write.text}»։ Ուղարկե՞մ։ Սեղմեք «Այո, ուղարկել»։`
         : `Готово для: ${name}. «${write.text}». Отправить? Нажмите «Да, отправить».`)
+    }
+    const payment = parsePaymentCommand(phrase)
+    if (payment) {
+      setInputOpen(false)
+      if (payment.action === 'pay') navigate('/elder/bills', { state: { payBill: payment.billId } })
+      return Promise.resolve(paymentAnswer(payment, language))
     }
     return answerQuestion(phrase)
   }
@@ -110,12 +117,13 @@ function App() {
     <main>
       <Routes>
         <Route path="/" element={<>
-          <section className="welcome"><p>{date(language, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-            <h1>{t.hello}</h1><p>{t.weather} · {date(language, { hour: '2-digit', minute: '2-digit' })}</p></section>
+          <section className="welcome"><p>{formatDate(new Date(), language, { weekday: true, day: true })}</p>
+            <h1>{t.hello}</h1><p>{t.weather} · {formatTime(new Date())}</p></section>
           <nav className="tile-grid" aria-label={t.home}>{tiles.map((key, index) => {
             const Icon = icons[index]
             return <Link className="tile" key={key} to={'/elder/' + key}><span><Icon size={30} aria-hidden="true" /></span>{t[key]}
-              {key === 'family' && unreadChats > 0 && <em className="tile-badge">{unreadChats} {language === 'hy' ? 'նոր' : 'новых'}</em>}</Link>
+              {key === 'family' && unreadChats > 0 && <em className="tile-badge">{unreadChats} {language === 'hy' ? 'նոր' : 'новых'}</em>}
+              {key === 'bills' && billsDueSoon > 0 && <em className="tile-badge tile-badge-soon">{billsDueSoon} {language === 'hy' ? 'շուտով' : 'скоро'}</em>}</Link>
           })}</nav><button className="calm-entry" type="button" onClick={() => setCalmOpen(true)}><HeartPulse aria-hidden="true" />{language === 'hy' ? 'Հանգստության ռեժիմ' : 'Режим спокойствия'}</button></>} />
         {tiles.map((key) => <Route key={key} path={'/elder/' + key} element={key === 'paper'
           ? <DocumentReader language={language} />
@@ -123,7 +131,7 @@ function App() {
             : key === 'services' ? <ServicePlanner language={language} />
           : key === 'family'
           ? <FamilyCalls labels={t} language={language} sharing={sharing} />
-          : key === 'bills' ? <Bills labels={t} language={language} voice={voice} speed={speed} sharing={sharing} />
+          : key === 'bills' ? <Payments language={language} voice={voice} speed={speed} sharing={sharing} />
             : key === 'help' ? <ScamShield labels={t} language={language} voice={voice} speed={speed} sharing={sharing} /> : panel(t[key])} />)}
         <Route path="/elder/family/chat/:id" element={<FamilyChat language={language} voice={voice} speed={speed} sharing={sharing} autoRead={autoRead} />} />
         <Route path="/family" element={<FamilyDashboard labels={{ ...t, familyRelease: language === 'hy' ? 'Հաստատել, որ ընտանիքը արձագանքում է' : 'Подтвердить, что семья реагирует', familyEvents: {

@@ -47,23 +47,6 @@ input { display: block; min-height: var(--tap); font: inherit; width: 100%; bord
 .confirm-actions button { width: 100%; }
 .yes-button { color: #fff; background: #183a2c; }
 .no-button { color: #183a2c; background: #e5eddf; }
-.bill-flow h1 { margin-bottom: 10px; }
-.bill-limit { padding: 10px 12px; background: #e5eddf; border-radius: 14px; }
-.bill-list { display: grid; gap: 10px; margin-top: 12px; }
-.bill-card { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 8px 12px; padding: 12px; min-height: 150px; border: 1px solid #d0c7b5; border-radius: 18px; }
-.bill-card h2 { margin: 0 0 4px; font-size: 1em; }
-.bill-card p { overflow-wrap: anywhere; }
-.bill-icon, .receipt-icon { width: 50px; height: 50px; display: inline-flex; align-items: center; justify-content: center; border-radius: 14px; background: #e5eddf; }
-.bill-card button { grid-column: 1 / -1; width: 100%; }
-.bill-card button:disabled { opacity: .75; cursor: default; }
-.bill-amount { font-size: 1.2em; font-weight: 800; margin: 4px 0; }
-.bill-confirm-card { padding: 16px; border-radius: 20px; background: #f5eddf; }
-.bill-confirm-card h2 { margin: 6px 0; font-size: 1.1em; }
-.bill-demo-label { color: #263c33; font-weight: 700; }
-.bill-readback { font-size: 1.2em; font-weight: 700; margin: 14px 0; }
-.bill-confirm-card > p { margin: 7px 0; }
-.bill-confirm-card .confirm-actions { margin-top: 12px; }
-.receipt-icon { background: #183a2c; color: #fff; margin-bottom: 12px; }
 .settings-link { display: flex; align-items: center; min-height: var(--tap); margin: 8px 0; padding: 8px 12px; border: 1px solid #9ba99e; border-radius: 14px; background: #e5eddf; }
 .family-dashboard { font-size: 16px; line-height: 1.5; }
 .family-dashboard-heading { display: flex; justify-content: space-between; align-items: center; padding: 0; border: 0; }
@@ -379,3 +362,47 @@ a.fam-row.fam-stranger { border: 2px solid #c98a3b; background: #fff3dd; }
 .voice-check meter { width: 100%; height: 24px; }
 .panel .voice-check .fam-btn { margin: 0; }
 .voice-check-list .fam-notice-text span { font-weight: 500; } .voice-check-list .fam-notice-text strong { font-weight: 800; }
+
+/* Payments: same design system as Family (fam-*). Amber = due soon / check this, green = paid. */
+.tile-badge-soon { background: #fff3dd; color: #6b3a00; border: 2px solid #c98a3b; font-weight: 700; }
+.pay-summary-line { display: grid; gap: 2px; margin: 0; }
+.pay-summary-line span { font-weight: 700; color: #33453b; }
+.pay-summary-line strong { font-size: 2em; line-height: 1.1; color: #183a2c; }
+.pay-summary-line small { font: inherit; font-size: .9em; color: #33453b; }
+.pay-card-line { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0; padding-top: 10px; border-top: 1px solid #ded5c3; }
+.pay-card-line strong { white-space: nowrap; }
+.pay-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 16px; background: #e5eddf; color: #183a2c; }
+.pay-icon-done { background: #e1f0e1; color: #2f6b40; }
+.pay-list { margin: 0; padding: 0; list-style: none; }
+.pay-bill-head { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.pay-bill-text { display: grid; gap: 2px; min-width: 0; }
+.pay-bill-text strong { font-size: 1.1em; overflow-wrap: normal; word-break: keep-all; }
+.pay-bill-text span { font-size: .85em; color: #33453b; }
+.pay-amount { font-size: 1.25em; white-space: nowrap; color: #183a2c; }
+.pay-due, .pay-warning, .pay-waiting, .pay-approved { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.pay-due svg, .pay-warning svg, .pay-waiting svg, .pay-approved svg { flex: none; width: 24px; height: 24px; margin-top: 2px; }
+.pay-due-soon { font-weight: 800; color: #6b3a00; }
+.pay-warning { font-weight: 700; color: #6b3a00; }
+.pay-warning svg { color: #834600; }
+.pay-waiting { font-weight: 700; color: #6b3a00; }
+.pay-approved { font-weight: 700; color: #2f6b40; }
+.pay-paid-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: var(--tap); font: inherit; cursor: pointer; }
+.pay-receipt-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #183a2c; }
+.pay-months { margin: 0; padding: 4px 14px; list-style: none; gap: 0; }
+.pay-months li { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid #ded5c3; }
+.pay-months li:first-child { border-top: 0; }
+.pay-months span::first-letter { text-transform: uppercase; }
+.pay-confirm-name { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 1.2em; font-weight: 800; }
+.pay-amount-big { margin: 0; font-size: 2.4em; font-weight: 850; line-height: 1.1; color: #183a2c; }
+.pay-details { display: grid; gap: 0; margin: 0; }
+.pay-details div { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid #ded5c3; }
+.pay-details dt { font-size: .85em; color: #33453b; }
+.pay-details dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.pay-readback { margin: 0; font-size: 1.15em; font-weight: 800; }
+.pay-undo { margin: 0; text-align: center; color: #33453b; }
+.pay-demo { margin: 0; font-size: .85em; color: #33453b; }
+.pay .fam-btn:disabled { opacity: .6; cursor: default; }
+.pay-card-line span { display: grid; }
+.pay-card-line small { font: inherit; font-size: .85em; color: #33453b; }
+.pay-paid-row .pay-receipt-link { margin-top: 4px; font-size: .9em; }
+.pay-paid-row { grid-template-columns: 52px minmax(0, 1fr); }

@@ -14,7 +14,7 @@
 2. **Scam Shield (60 sec):** open Help, choose a suspicious SMS sample, and point out the weighted explanation. The sample is simulated; the prototype does not block real senders.
 3. **Calm Mode (60 sec):** return Home, open Calm Mode, start the 20-second countdown, and cancel it. For the family demo, enable sharing first, let a countdown finish, then press the family release action in `/family`.
 4. **Document reader (60 sec):** select one of six Armenian/Russian/English samples, create the deterministic summary, and show the low-confidence and medicine wording. Try camera OCR only if the browser exposes `TextDetector` and camera permission is available.
-5. **Bills and care (60 sec):** demonstrate a simulated bill read-back/undo, the medicine status, and the appointment undo. State clearly that no payment or real appointment is created.
+5. **Bills and care (60 sec):** demonstrate the payments summary (Listen), the unusual water bill warning, a simulated bill read-back/undo, the daily limit → Aram approval → pay flow, the medicine status, and the appointment undo. State clearly that no payment or real appointment is created.
 6. **Study/export (60 sec):** show the consent screen, enter a coded ID such as `P-2048`, run a short session, finish it, complete the SUS questions, and download the CSV.
 
 ## Reproducible setup

@@ -1,3 +1,4 @@
+import { formatDate } from '../../../shared/i18n/dates'
 import { useEffect, useState } from 'react'
 import { Bell, HeartPulse, Pill, ShieldCheck } from 'lucide-react'
 import { isFamilyEventType, type FamilyEvent, type FamilyEventType } from '../../../shared/data/family-events'
@@ -30,9 +31,7 @@ export function FamilyDashboard({ labels, language, sharing }: { labels: Labels;
     const unsubscribe = subscribeFamilyEvents(receive)
     return () => { window.removeEventListener('tatik-demo-reset', clearDemoFeed); window.removeEventListener('storage', clearOnStorageReset); unsubscribe() }
   }, [])
-  const timestamp = (value: string) => new Intl.DateTimeFormat(language === 'hy' ? 'hy-AM' : 'ru-RU', {
-    timeZone: 'Asia/Yerevan', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short',
-  }).format(new Date(value))
+  const timestamp = (value: string) => formatDate(value, language, { day: true, time: true })
   const latestCalmEvent = events.find(event => event.type === 'calm-mode' || event.type === 'calm-release')
   const calmNeedsRelease = familySharing && latestCalmEvent?.type === 'calm-mode'
 

@@ -1,3 +1,4 @@
+import { formatDate } from '../../../shared/i18n/dates'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CalendarClock, Check, Clock3, Pill, RotateCcw } from 'lucide-react'
 import { reminderStatus, yerevanClock } from '../../../shared/care/reminders'
@@ -137,7 +138,7 @@ export function ServicePlanner({ language }: { language: 'hy' | 'ru' }) {
       <label>{t.when}<input type="datetime-local" required value={datetime} onChange={event => setDatetime(event.target.value)} /></label>
       <button className="service-submit" type="submit">{t.schedule}</button>
     </form>
-    {appointment && <article className="appointment-card"><h2>{t.current}</h2><p>{appointment.kind === 'doctor' ? t.doctor : t.ride}</p><time><Clock3 aria-hidden="true" />{new Date(appointment.datetime).toLocaleString(language === 'hy' ? 'hy-AM' : 'ru-RU')}</time><button type="button" className="no-button" onClick={cancelAppointment}>{t.cancel}</button></article>}
+    {appointment && <article className="appointment-card"><h2>{t.current}</h2><p>{appointment.kind === 'doctor' ? t.doctor : t.ride}</p><time><Clock3 aria-hidden="true" />{formatDate(appointment.datetime, language, { weekday: true, day: true, time: true })}</time><button type="button" className="no-button" onClick={cancelAppointment}>{t.cancel}</button></article>}
     {notice && <p className="care-notice" role="status">{notice}</p>}
     {undoVisible && <button className="service-undo" type="button" onClick={undo}><RotateCcw aria-hidden="true" />{t.undo}</button>}
   </section>
