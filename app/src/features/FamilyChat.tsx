@@ -93,6 +93,7 @@ export function chatLabels(language: Language) {
     son: 'Որդի', daughter: 'Դուստր', grandson: 'Թոռ',
     voiceDraft: 'Ձեր խոսքով գրված հաղորդագրությունը', edit: 'Փոխել',
     voiceHint: 'Կարող եք նաև ասել Տատիկին՝ «Գրիր Արամին…»',
+    noVoice: 'Ձայնով կարդալը այս սարքում դեռ հասանելի չէ։ Տեքստը կարող եք կարդալ էկրանին։ (Կարգավորումներ → Ձայն → Ձայնի ստուգում)',
     unknownNumber: 'Անհայտ համար', suspicious: 'Կասկածելի հաղորդագրություն',
     scamTitle: 'Զգույշ․ սա կարող է խաբեություն լինել', scamAdvice: 'Մի՛ փոխանցեք գումար և մի՛ ասեք ոչ մի կոդ։ Նախ զանգեք հարազատին և ստուգեք։',
     scamSpoken: 'Ուշադրություն․ սա կարող է խաբեություն լինել։ Գումար մի՛ փոխանցեք։', readWarning: 'Կարդալ զգուշացումը',
@@ -114,6 +115,7 @@ export function chatLabels(language: Language) {
     son: 'Сын', daughter: 'Дочь', grandson: 'Внук',
     voiceDraft: 'Сообщение с ваших слов', edit: 'Изменить',
     voiceHint: 'Можно сказать Татик: «Напиши Араму…»',
+    noVoice: 'Чтение вслух на этом устройстве пока недоступно. Текст можно прочитать на экране. (Настройки → Голос → Проверка голоса)',
     unknownNumber: 'Неизвестный номер', suspicious: 'Подозрительное сообщение',
     scamTitle: 'Осторожно: это может быть мошенничество', scamAdvice: 'Не переводите деньги и не называйте коды. Сначала позвоните родным и проверьте.',
     scamSpoken: 'Внимание: это может быть мошенничество. Не переводите деньги.', readWarning: 'Прочитать предупреждение',
@@ -177,6 +179,7 @@ export function FamilyChat({ language, voice, speed, sharing, autoRead }: { lang
     const risky = fresh.some(message => checkMessage(message, conversation, language)?.suspicious)
     if (risky) void publishFamilyEvent('scam-alert', sharing)
     if (autoRead) void sayText((risky ? t.scamSpoken + ' ' : '') + speechForMessages(fresh, language, nameOf), language, voice, speed)
+      .then(ok => { if (!ok) setNotice(t.noVoice) })
   }, [id, messageCount])
   useEffect(() => { if (conversation?.unread) read(id) }, [id, conversation?.unread, read])
   useEffect(() => { end.current?.scrollIntoView({ block: 'center' }) }, [messageCount, typingSender, draft, voiceDraft])
@@ -198,7 +201,7 @@ export function FamilyChat({ language, voice, speed, sharing, autoRead }: { lang
   const title = conversation.group ? t.group : nameOf(conversation.id)
   const contact = demoFamilyContacts.find(item => item.id === conversation.id)
   const relation = contact?.relationship === 'son' ? t.son : contact?.relationship === 'daughter' ? t.daughter : t.grandson
-  const say = (text: string) => { if (text) void sayText(text, language, voice, speed) }
+  const say = (text: string) => { if (text) void sayText(text, language, voice, speed).then(ok => { if (!ok) setNotice(t.noVoice) }) }
 
   function sendMessage(extra: Partial<ChatMessage> & { kind: MessageKind }) {
     send(id, { id: newId(), from: 'me', createdAt: new Date().toISOString(), ...extra })

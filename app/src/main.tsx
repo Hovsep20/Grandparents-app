@@ -9,6 +9,7 @@ import { hy } from '../../shared/strings/hy'
 import { ru } from '../../shared/strings/ru'
 import { isTimeQuestion } from '../../shared/voice/normalize'
 import { VoiceInput } from './voice/VoiceInput'
+import { VoiceCheck } from './voice/VoiceCheck'
 import { FamilyCalls } from './features/FamilyCalls'
 import { FamilyChat, useUnreadCount } from './features/FamilyChat'
 import { parseWriteCommand } from '../../shared/chat/family-tools'
@@ -156,7 +157,8 @@ function App() {
             <button aria-pressed={autoRead} onClick={toggleAutoRead}>{language === 'hy'
               ? `Ավտոմատ կարդալ բարձրաձայն՝ ${autoRead ? 'միացված' : 'անջատված'}`
               : `Читать вслух автоматически: ${autoRead ? 'вкл.' : 'выкл.'}`}</button>
-          </div><p>{t.demo}</p>
+          </div>
+          <VoiceCheck language={language} voice={voice} speed={speed} /><p>{t.demo}</p>
         </section>} />
         <Route path="/settings/privacy" element={<section className="panel"><h1>{t.familyPrivacy}</h1><Link className="settings-link" to="/settings">{t.settings}</Link>
           <button aria-pressed={sharing} onClick={() => updateSharingPreference(!sharing)}>{t.sharingToggle}: {sharing ? t.sharingOn : t.sharingOff}</button>

@@ -1,7 +1,8 @@
 const sampleRate = 16_000
 const maxSeconds = 10
 const silenceSeconds = 1.8
-const voiceThreshold = 0.02
+// Quiet laptop microphones and soft older voices often stay below 0.02 RMS.
+export const voiceThreshold = 0.012
 
 export function shouldStop(elapsed: number, lastSpeech: number | null) {
   return elapsed >= maxSeconds || (lastSpeech !== null && elapsed - lastSpeech >= silenceSeconds)

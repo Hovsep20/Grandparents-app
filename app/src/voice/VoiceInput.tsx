@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Mic, VolumeX } from 'lucide-react'
 import { startRecorder } from './recorder'
-import { chooseTranscript, recognizeSpeech } from './recognizer'
+import { chooseTranscript, recognitionProblem, recognizeSpeech, type BrowserRecognizer } from './recognizer'
+import { speakOnDevice } from './speech'
 import { fixedPhraseId } from '../../../shared/strings/voice-phrases'
 
 type Labels = {
@@ -19,7 +20,8 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
   const [transcript, setTranscript] = useState('')
   const [response, setResponse] = useState('')
   const [soundUnavailable, setSoundUnavailable] = useState(false)
-  const recognizer = useRef<{ stop: () => void }>()
+  const recognizer = useRef<BrowserRecognizer>()
+  const [problem, setProblem] = useState('')
   const latestTranscript = useRef('')
   const requestId = useRef(0)
   const replyAudio = useRef<HTMLAudioElement | null>(null)
@@ -61,16 +63,7 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
       setSoundUnavailable(false)
       return
     } catch { /* use a device voice when Armenian/Russian speech is available */ }
-    const speechVoice = window.speechSynthesis?.getVoices().find(item => item.lang.toLowerCase().startsWith(language === 'hy' ? 'hy' : 'ru'))
-    if (speechVoice) {
-      const utterance = new SpeechSynthesisUtterance(text)
-      utterance.voice = speechVoice
-      utterance.rate = speed === 'slow' ? 0.85 : 1
-      window.speechSynthesis.speak(utterance)
-      setSoundUnavailable(false)
-    } else {
-      setSoundUnavailable(true)
-    }
+    setSoundUnavailable(!(await speakOnDevice(text, language, speed)))
   }
 
   async function respondTo(text: string, id: number) {
@@ -84,11 +77,12 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
   function stop() {
     const current = session.current
     if (!current) return
-    recognizer.current?.stop()
-    recognizer.current = undefined
     if (current.stop) {
+      // The recorder's finish handler collects the browser's final words, so keep the recognizer running until then.
       current.stop()
     } else {
+      recognizer.current?.stop()
+      recognizer.current = undefined
       session.current = undefined
       current.abort.abort()
       setStatus('idle')
@@ -103,6 +97,7 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
     setAudio(undefined)
     setTranscript('')
     setResponse('')
+    setProblem('')
     latestTranscript.current = ''
     setLevel(0)
     setStatus('waiting')
@@ -111,11 +106,16 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
       replyAudio.current?.pause()
       current.stop = await startRecorder(setLevel, (wav) => {
         if (session.current !== current) return
-        recognizer.current?.stop()
+        const browser = recognizer.current
         recognizer.current = undefined
         session.current = undefined
         const id = requestId.current
-        if (!wav) { setStatus('unheard'); return }
+        if (!wav) {
+          browser?.stop()
+          setProblem(recognitionProblem(browser?.error(), language) ?? '')
+          setStatus('unheard')
+          return
+        }
         setAudio(URL.createObjectURL(wav))
         setStatus('understanding')
         void (async () => {
@@ -127,9 +127,11 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
               heard = payload.text?.trim() || ''
             }
           } catch { /* Browser speech recognition remains the offline fallback. */ }
-          heard = chooseTranscript(heard, latestTranscript.current)
+          if (heard) browser?.stop()
+          else heard = chooseTranscript(await browser?.finish() ?? '', latestTranscript.current)
           if (id !== requestId.current) return
           if (!heard) {
+            setProblem(recognitionProblem(browser ? browser.error() : 'unsupported', language) ?? '')
             setStatus('unheard')
             onKeyboard()
             return
@@ -158,7 +160,7 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
   const active = status === 'listening' || status === 'waiting'
   return <>
     {(status !== 'idle' || audio || transcript || response) && <section className="voice-status" aria-label={labels.mic}>
-      {status !== 'idle' && <p role="status">{labels[status]}</p>}
+      {status !== 'idle' && <p role="status">{status === 'unheard' && problem ? problem : labels[status]}</p>}
       {transcript && <p className="transcript" aria-live="polite">{transcript}</p>}
       {response && <p className='voice-answer' role='status'>{response}</p>}
       {response && <button className="repeat-button" type="button" onClick={() => { if (lastSpeech.current) void speak(lastSpeech.current.text, true) }}>{labels.repeat}</button>}

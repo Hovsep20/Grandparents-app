@@ -5,7 +5,8 @@ type RecognitionInstance = {
   continuous: boolean
   interimResults: boolean
   onresult: ((event: RecognitionEvent) => void) | null
-  onerror: (() => void) | null
+  onerror: ((event: { error?: string }) => void) | null
+  onend: (() => void) | null
   start(): void
   stop(): void
   abort(): void
@@ -15,18 +16,58 @@ type SpeechWindow = Window & {
   webkitSpeechRecognition?: new () => RecognitionInstance
 }
 
+export type BrowserRecognizer = {
+  available: boolean
+  /** Stops listening and waits (up to a moment) for the final words. */
+  finish: () => Promise<string>
+  stop: () => void
+  error: () => string | undefined
+}
+
 export function chooseTranscript(cloud: string, browser: string) {
   return cloud.trim() || browser.trim()
 }
 
-export function recognizeSpeech(language: string, onText: (text: string) => void) {
+export function browserRecognitionSupported() {
+  const speechWindow = window as SpeechWindow
+  return Boolean(speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition)
+}
+
+/** Plain-language reason for a browser recognition failure, or undefined for harmless ones. */
+export function recognitionProblem(code: string | undefined, language: 'hy' | 'ru') {
+  const hy = language === 'hy'
+  switch (code) {
+    case 'not-allowed': case 'service-not-allowed':
+      return hy ? 'Բրաուզերը թույլ չի տալիս օգտագործել խոսափողը։ Թույլատրեք խոսափողը հասցեի տողի կողքի նշանից։'
+        : 'Браузер не разрешает микрофон. Разрешите его значком рядом с адресной строкой.'
+    case 'language-not-supported':
+      return hy ? 'Այս բրաուզերը չի ճանաչում հայերեն խոսքը։ Օգտագործեք Google Chrome կամ գրեք հարցը։'
+        : 'Этот браузер не распознаёт эту речь. Откройте Google Chrome или напишите вопрос.'
+    case 'network':
+      return hy ? 'Խոսքի ճանաչման համար ինտերնետ է պետք։ Ստուգեք կապը կամ գրեք հարցը։'
+        : 'Для распознавания речи нужен интернет. Проверьте связь или напишите вопрос.'
+    case 'audio-capture':
+      return hy ? 'Խոսափողը չի գտնվել։ Ստուգեք, որ այն միացված է։' : 'Микрофон не найден. Проверьте подключение.'
+    case 'unsupported':
+      return hy ? 'Այս բրաուզերը խոսքի ճանաչում չունի։ Օգտագործեք Google Chrome կամ գրեք հարցը։'
+        : 'В этом браузере нет распознавания речи. Откройте Google Chrome или напишите вопрос.'
+    default:
+      return undefined
+  }
+}
+
+export function recognizeSpeech(language: string, onText: (text: string) => void): BrowserRecognizer {
   const speechWindow = window as SpeechWindow
   const Constructor = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition
-  if (!Constructor) return { available: false, stop: () => undefined }
+  if (!Constructor) return { available: false, finish: async () => '', stop: () => undefined, error: () => 'unsupported' }
   const recognition = new Constructor()
   recognition.lang = language === 'hy' ? 'hy-AM' : 'ru-RU'
   recognition.continuous = true
   recognition.interimResults = true
+  let text = ''
+  let problem: string | undefined
+  let ended = false
+  const endWaiters: Array<() => void> = []
   recognition.onresult = event => {
     const results: string[] = []
     for (let index = 0; index < event.results.length; index++) {
@@ -34,14 +75,20 @@ export function recognizeSpeech(language: string, onText: (text: string) => void
       if (transcript) results.push(transcript)
     }
     const transcript = results.join(' ').trim()
-    if (transcript) onText(transcript)
+    if (transcript) { text = transcript; onText(transcript) }
   }
-  recognition.onerror = () => undefined
+  recognition.onerror = event => { if (event?.error && event.error !== 'no-speech' && event.error !== 'aborted') problem = event.error }
+  recognition.onend = () => { ended = true; endWaiters.splice(0).forEach(resolve => resolve()) }
+  const finish = () => new Promise<string>(resolve => {
+    if (ended) return resolve(text)
+    const timer = window.setTimeout(() => resolve(text), 2500)
+    endWaiters.push(() => { window.clearTimeout(timer); resolve(text) })
+    try { recognition.stop() } catch { resolve(text) }
+  })
   try {
     recognition.start()
-    return { available: true, stop: () => recognition.stop() }
+    return { available: true, finish, stop: () => { try { recognition.abort() } catch { /* already stopped */ } }, error: () => problem }
   } catch {
-    return { available: false, stop: () => recognition.abort() }
+    return { available: false, finish: async () => '', stop: () => undefined, error: () => 'unsupported' }
   }
 }
-

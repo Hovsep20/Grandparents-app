@@ -6,13 +6,25 @@ import { isFamilyEventType, type FamilyEvent } from '../../shared/data/family-ev
 
 const app = express()
 const familyEvents: FamilyEvent[] = []
-app.get('/api/health', (_request, response) => response.json({
-  status: 'ok',
-  sttConfigured: (process.env.STT_PROVIDER || 'openai') === 'mock' || Boolean(process.env.OPENAI_API_KEY),
-  sttProvider: process.env.STT_PROVIDER || 'openai',
-  ttsConfigured: Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION),
-  localAssistant: process.env.OLLAMA_MODEL || 'qwen3.5:4b',
-}))
+app.get('/api/health', async (_request, response) => {
+  let assistantReachable = false
+  try {
+    const tags = await fetch((process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434') + '/api/tags', { signal: AbortSignal.timeout(1500) })
+    if (tags.ok) {
+      const payload = await tags.json() as { models?: { name?: string }[] }
+      const model = process.env.OLLAMA_MODEL || 'qwen3.5:4b'
+      assistantReachable = Boolean(payload.models?.some(item => item.name === model || item.name?.startsWith(model + ':')))
+    }
+  } catch { /* Ollama is not running. */ }
+  response.json({
+    status: 'ok',
+    sttConfigured: (process.env.STT_PROVIDER || 'openai') === 'mock' || Boolean(process.env.OPENAI_API_KEY),
+    sttProvider: process.env.STT_PROVIDER || 'openai',
+    ttsConfigured: Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION),
+    localAssistant: process.env.OLLAMA_MODEL || 'qwen3.5:4b',
+    assistantReachable,
+  })
+})
 
 app.get('/api/family/events', (_request, response) => response.json(familyEvents))
 app.post('/api/family/events', express.json({ limit: '1kb' }), (request, response) => {
