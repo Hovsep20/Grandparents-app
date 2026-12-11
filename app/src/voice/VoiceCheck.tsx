@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Mic, Square, Volume2, XCircle } from 'lucide-react'
 import { pickDeviceVoice, loadDeviceVoices } from './speech'
-import { browserRecognitionSupported, recognitionProblem, recognizeSpeech, type BrowserRecognizer } from './recognizer'
+import { browserRecognitionSupported, quietProblem, recognitionProblem, recognizeSpeech, type BrowserRecognizer } from './recognizer'
 import { sayText } from './sayText'
-import { startRecorder } from './recorder'
+import { microphoneName, startRecorder } from './recorder'
 import { bestTranscript, transcribeOnServer } from './serverStt'
 
 type Health = { speechRecognition?: string; ttsConfigured?: boolean; armenianVoice?: 'azure' | 'free' | 'free-downloading' | 'none'; sttConfigured?: boolean; assistantReachable?: boolean; localAssistant?: string }
@@ -21,13 +21,13 @@ function copy(language: 'hy' | 'ru') {
     serverStt: 'Սերվերի ճանաչումը միացված է։', localStt: 'Անվճար հայերեն ճանաչում՝ աշխատում է այս համակարգչում, առանց բանալիների։',
     localSttLoading: 'Անվճար հայերեն ճանաչումը ներբեռնվում է (մոտ 410 ՄԲ, միայն մեկ անգամ)։ Մինչ այդ օգտագործվում է բրաուզերի ճանաչումը։',
     localSttFailed: 'Անվճար հայերեն ճանաչումը չներբեռնվեց։ Ստուգեք ինտերնետը և վերագործարկեք npm run dev։',
-    checking: 'Ճանաչում եմ…', browserStt: 'Բրաուզերի ճանաչում (Google Chrome)։ Ինտերնետ է պետք։',
+    checking: 'Ճանաչում եմ…', microphone: 'խոսափող', browserStt: 'Բրաուզերի ճանաչում (Google Chrome)։ Ինտերնետ է պետք։',
     noStt: 'Չկա։ Բացեք Google Chrome-ում կամ ավելացրեք OPENAI_API_KEY .env ֆայլում։',
     assistantOk: 'Աշխատում է։', assistantOff: (model: string) => `Չի աշխատում։ Միացրեք Ollama-ն և տեղադրեք ${model} մոդելը։ Առանց դրա աշխատում են միայն պարզ հրամանները։`,
     serverOff: 'Սերվերը չի պատասխանում։ Գործարկեք npm run dev։',
     testVoice: 'Փորձել ձայնը', testPhrase: 'Բարև, ես Տատիկն եմ։ Լսո՞ւմ եք ինձ։', spoke: 'Ձայնը միացավ։ Լսեցի՞ք։', silent: 'Ձայն չկա այս լեզվով։',
     testMic: 'Փորձել խոսափողը', stop: 'Կանգնեցնել', speakNow: 'Ասեք որևէ բան, օրինակ՝ «Գրիր Արամին բարև»',
-    heard: 'Լսեցի՝', nothing: 'Ոչինչ չճանաչվեց։', tooQuiet: 'Խոսափողը շատ թույլ է լսում։ Խոսեք ավելի մոտ կամ բարձրացրեք ձայնը համակարգի կարգավորումներում։',
+    heard: 'Լսեցի՝', nothing: 'Ոչինչ չճանաչվեց։',
     level: 'Ձայնի ուժգնություն', micDenied: 'Խոսափողը հասանելի չէ։ Թույլատրեք այն բրաուզերում։',
   } : {
     title: 'Проверка голоса', intro: 'Проверьте, что работает на этом компьютере.',
@@ -40,13 +40,13 @@ function copy(language: 'hy' | 'ru') {
     serverStt: 'Серверное распознавание подключено.', localStt: 'Бесплатное распознавание армянской речи: работает на этом компьютере, без ключей. Русская речь распознаётся браузером.',
     localSttLoading: 'Бесплатное распознавание армянской речи загружается (около 410 МБ, один раз). Пока используется распознавание браузера.',
     localSttFailed: 'Бесплатное распознавание не загрузилось. Проверьте интернет и перезапустите npm run dev.',
-    checking: 'Распознаю…', browserStt: 'Распознавание браузера (Google Chrome). Нужен интернет.',
+    checking: 'Распознаю…', microphone: 'микрофон', browserStt: 'Распознавание браузера (Google Chrome). Нужен интернет.',
     noStt: 'Нет. Откройте в Google Chrome или добавьте OPENAI_API_KEY в .env.',
     assistantOk: 'Работает.', assistantOff: (model: string) => `Не работает. Запустите Ollama и установите модель ${model}. Без неё работают только простые команды.`,
     serverOff: 'Сервер не отвечает. Запустите npm run dev.',
     testVoice: 'Проверить голос', testPhrase: 'Здравствуйте, я Татик. Вы меня слышите?', spoke: 'Голос включился. Слышно?', silent: 'Для этого языка голоса нет.',
     testMic: 'Проверить микрофон', stop: 'Остановить', speakNow: 'Скажите что-нибудь, например «Напиши Араму привет»',
-    heard: 'Услышала:', nothing: 'Ничего не распознано.', tooQuiet: 'Микрофон слышит очень тихо. Говорите ближе или увеличьте громкость в настройках системы.',
+    heard: 'Услышала:', nothing: 'Ничего не распознано.',
     level: 'Громкость', micDenied: 'Микрофон недоступен. Разрешите его в браузере.',
   }
 }
@@ -58,7 +58,6 @@ export function VoiceCheck({ language, voice, speed }: { language: 'hy' | 'ru'; 
   const [micState, setMicState] = useState<'idle' | 'listening' | 'done'>('idle')
   const [level, setLevel] = useState(0)
   const [micResult, setMicResult] = useState('')
-  const peak = useRef(0)
   const stopMic = useRef<() => void>()
   const cancelMic = useRef<() => void>()
 
@@ -96,7 +95,6 @@ export function VoiceCheck({ language, voice, speed }: { language: 'hy' | 'ru'; 
 
   async function testMic() {
     setMicResult('')
-    peak.current = 0
     const abort = new AbortController()
     let browser: BrowserRecognizer | undefined
     const done = async (wav: Blob | null) => {
@@ -106,17 +104,18 @@ export function VoiceCheck({ language, voice, speed }: { language: 'hy' | 'ru'; 
       if (!wav) {
         browser?.stop()
         setMicState('done')
-        setMicResult(recognitionProblem(browser?.error(), language) ?? (peak.current < 0.1 ? t.tooQuiet : t.nothing))
+        setMicResult(quietProblem(language, microphoneName()))
         return
       }
       setMicState('done')
       setMicResult(t.checking)
       const text = await bestTranscript(await transcribeOnServer(wav, language), browser)
-      setMicResult(text ? `${t.heard} ${text}` : recognitionProblem(browser?.error(), language, true) ?? t.nothing)
+      const device = microphoneName() ? ` (${t.microphone}: ${microphoneName()})` : ''
+      setMicResult((text ? `${t.heard} ${text}` : recognitionProblem(browser?.error(), language, true) ?? t.nothing) + device)
     }
     let limit = 0
     try {
-      const stop = await startRecorder(value => { peak.current = Math.max(peak.current, value); setLevel(value) }, wav => void done(wav), abort.signal)
+      const stop = await startRecorder(setLevel, wav => void done(wav), abort.signal)
       browser = recognizeSpeech(language, () => undefined)
       setMicState('listening')
       limit = window.setTimeout(stop, 7000)

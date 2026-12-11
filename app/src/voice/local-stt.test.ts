@@ -69,3 +69,12 @@ describe('microphone messages', () => {
     expect(recognitionProblem('not-allowed', 'hy')).toContain('Թույլատրեք')
   })
 })
+
+describe('quiet voice message', () => {
+  it('names the microphone in use instead of blaming browser permission', async () => {
+    const { quietProblem } = await import('./recognizer')
+    const message = quietProblem('hy', 'iPhone Microphone')
+    expect(message).toContain('iPhone Microphone')
+    expect(message).not.toContain('Թույլատրեք')
+  })
+})

@@ -4,6 +4,24 @@ const silenceSeconds = 1.8
 // Quiet laptop microphones and soft older voices often stay below 0.02 RMS.
 export const voiceThreshold = 0.012
 
+/** Quietest level that counts as speech: three times the room noise, between 0.004 and the normal threshold. */
+export function speechThreshold(noiseFloor: number) {
+  return Math.min(voiceThreshold, Math.max(0.004, noiseFloor * 3))
+}
+
+/** Makes quiet recordings louder (up to 20×) so the recognizer can hear soft voices and weak microphones. */
+export function normalizeVolume(samples: Float32Array) {
+  let peak = 0
+  for (const sample of samples) peak = Math.max(peak, Math.abs(sample))
+  if (peak === 0 || peak >= 0.5) return samples
+  const gain = Math.min(20, 0.9 / peak)
+  return samples.map(sample => sample * gain)
+}
+
+let microphoneLabel = ''
+/** Name of the microphone used by the last recording, e.g. "MacBook Pro Microphone" or an iPhone. */
+export const microphoneName = () => microphoneLabel
+
 export function shouldStop(elapsed: number, lastSpeech: number | null) {
   return elapsed >= maxSeconds || (lastSpeech !== null && elapsed - lastSpeech >= silenceSeconds)
 }
@@ -56,6 +74,8 @@ export async function startRecorder(onLevel: (level: number) => void, onDone: (w
   const cancel = () => finish(true)
   const chunks: Float32Array[] = []
   let lastSpeech: number | null = null
+  let noiseFloor: number | undefined
+  let peakLevel = 0
 
   function finish(cancelled: boolean) {
     if (stopRequested) return
@@ -78,7 +98,9 @@ export async function startRecorder(onLevel: (level: number) => void, onDone: (w
       offset += part.length
       if (offset === length) break
     }
-    onDone(lastSpeech === null ? null : encodeWav(samples))
+    // Something clearly louder than the room happened: send it even if it never reached the speech threshold.
+    const heardSomething = lastSpeech !== null || (peakLevel >= 0.004 && peakLevel >= (noiseFloor ?? 0) * 2.5)
+    onDone(heardSomething && samples.length ? encodeWav(normalizeVolume(samples)) : null)
   }
 
   try {
@@ -90,6 +112,7 @@ export async function startRecorder(onLevel: (level: number) => void, onDone: (w
     stream = await navigator.mediaDevices.getUserMedia({ audio: {
       echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1,
     } })
+    microphoneLabel = stream.getAudioTracks()[0]?.label ?? ''
     if (stopRequested) {
       stream.getTracks().forEach(track => track.stop())
       return stop
@@ -110,8 +133,14 @@ export async function startRecorder(onLevel: (level: number) => void, onDone: (w
       analyser.getFloatTimeDomainData(frame)
       const level = Math.sqrt(frame.reduce((sum, sample) => sum + sample * sample, 0) / frame.length)
       const elapsed = (performance.now() - started) / 1000
-      if (level >= voiceThreshold) lastSpeech = elapsed
-      onLevel(Math.min(1, level * 8))
+      // The first half second measures the room's background noise; quiet microphones get a lower speech threshold.
+      if (elapsed < 0.5) noiseFloor = Math.min(noiseFloor ?? level, level)
+      else {
+        peakLevel = Math.max(peakLevel, level)
+        if (level >= speechThreshold(noiseFloor ?? voiceThreshold)) lastSpeech = elapsed
+      }
+      // Square root so that quiet microphones still move the meter visibly.
+      onLevel(Math.min(1, Math.sqrt(level) * 3))
       if (shouldStop(elapsed, lastSpeech)) stop()
     }, 50)
     return stop

@@ -33,6 +33,18 @@ export function browserRecognitionSupported() {
   return Boolean(speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition)
 }
 
+/** Message when the recording started but no voice was loud enough. Names the microphone because a Mac often uses an iPhone or headphones instead. */
+export function quietProblem(language: 'hy' | 'ru', microphone: string) {
+  if (language === 'hy') {
+    return 'Ձայն չլսեցի։ Խոսեք ազդանշանից հետո՝ ավելի մոտ և բարձր։'
+      + (microphone ? ` Օգտագործվում է «${microphone}» խոսափողը։` : '')
+      + ' Եթե սա ճիշտ խոսափողը չէ՝ Mac-ում բացեք System Settings → Sound → Input և ընտրեք MacBook-ի խոսափողը։'
+  }
+  return 'Голос не услышан. Говорите после сигнала, ближе и громче.'
+    + (microphone ? ` Используется микрофон «${microphone}».` : '')
+    + ' Если это не тот микрофон, на Mac откройте System Settings → Sound → Input и выберите микрофон MacBook.'
+}
+
 /** Plain-language reason for a browser recognition failure, or undefined for harmless ones. */
 export function recognitionProblem(code: string | undefined, language: 'hy' | 'ru', microphoneWorked = false) {
   const hy = language === 'hy'

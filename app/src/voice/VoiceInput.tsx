@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Mic, VolumeX } from 'lucide-react'
-import { startRecorder } from './recorder'
-import { recognitionProblem, recognizeSpeech, type BrowserRecognizer } from './recognizer'
+import { microphoneName, startRecorder } from './recorder'
+import { quietProblem, recognitionProblem, recognizeSpeech, type BrowserRecognizer } from './recognizer'
 import { speakOnDevice } from './speech'
 import { bestTranscript, transcribeOnServer } from './serverStt'
 import { fixedPhraseId } from '../../../shared/strings/voice-phrases'
@@ -113,7 +113,8 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
         const id = requestId.current
         if (!wav) {
           browser?.stop()
-          setProblem(recognitionProblem(browser?.error(), language) ?? '')
+          // The recording started, so the browser did allow the microphone: the voice was too quiet, or another microphone is in use.
+          setProblem(quietProblem(language, microphoneName()))
           setStatus('unheard')
           return
         }
