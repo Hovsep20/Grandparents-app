@@ -1,6 +1,6 @@
 import React, { useEffect, useState, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Camera, HeartPulse, House, Landmark, LifeBuoy, ReceiptText, Settings, Users } from 'lucide-react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -11,6 +11,8 @@ import { isTimeQuestion } from '../../shared/voice/normalize'
 import { VoiceInput } from './voice/VoiceInput'
 import { FamilyCalls } from './features/FamilyCalls'
 import { FamilyChat, useUnreadCount } from './features/FamilyChat'
+import { parseWriteCommand } from '../../shared/chat/family-tools'
+import { demoFamilyContacts } from '../../shared/data/family'
 import { Bills } from './features/Bills'
 import { FamilyDashboard } from './features/FamilyDashboard'
 import { ScamShield } from './features/ScamShield'
@@ -71,10 +73,22 @@ function App() {
   const [calmOpen, setCalmOpen] = useState(false)
   const location = useLocation()
   const unreadChats = useUnreadCount()
+  const navigate = useNavigate()
   const handleQuestion = (phrase: string) => {
     if (isCalmTrigger(phrase, language)) {
       setCalmOpen(true)
       return Promise.resolve(language === 'hy' ? 'Հանգստության ռեժիմը բացվեց։' : 'Режим спокойствия открыт.')
+    }
+    const write = parseWriteCommand(phrase)
+    if (write) {
+      setInputOpen(false)
+      navigate('/elder/family/chat/' + write.conversationId, { state: { voiceDraft: write.text } })
+      const name = demoFamilyContacts.find(contact => contact.id === write.conversationId)?.name
+        ?? (language === 'hy' ? 'ընտանիքի խումբ' : 'семейная группа')
+      if (!write.text) return Promise.resolve(language === 'hy' ? `Բացեցի զրույցը՝ ${name}։ Ի՞նչ գրեմ։` : `Открыла чат: ${name}. Что написать?`)
+      return Promise.resolve(language === 'hy'
+        ? `Պատրաստ է՝ ${name}։ «${write.text}»։ Ուղարկե՞մ։ Սեղմեք «Այո, ուղարկել»։`
+        : `Готово для: ${name}. «${write.text}». Отправить? Нажмите «Да, отправить».`)
     }
     return answerQuestion(phrase)
   }

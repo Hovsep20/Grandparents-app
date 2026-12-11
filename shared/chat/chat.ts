@@ -52,6 +52,9 @@ export const phrases = {
   'reply-video': { hy: 'Ինչ լավ տեսանյութ է, շնորհակալություն 😊', ru: 'Какое хорошее видео, спасибо 😊' },
   'reply-voice': { hy: 'Լսեցի ձայնդ, շնորհակալություն ❤️', ru: 'Услышал твой голос, спасибо ❤️' },
   'reply-call': { hy: 'Հիմա կզանգեմ 📞', ru: 'Сейчас позвоню 📞' },
+  'greet-birthday': { hy: 'Ծնունդդ շնորհավոր, սիրելիս 🎂❤️ Առողջություն և երջանկություն։', ru: 'С днём рождения 🎂❤️ Здоровья и счастья!' },
+  'reply-birthday': { hy: 'Շնորհակալություն, սիրելիս ❤️ Վաղը կգամ քեզ մոտ 🎂', ru: 'Спасибо ❤️ Завтра приеду к тебе 🎂' },
+  'reply-fine': { hy: 'Ուրախ ենք լսել ❤️', ru: 'Рады слышать ❤️' },
   'reply-miss': { hy: 'Մենք էլ ենք կարոտել, շուտով կգանք ❤️', ru: 'Мы тоже скучаем, скоро приедем ❤️' },
 } as const
 export type PhraseKey = keyof typeof phrases
@@ -128,6 +131,8 @@ export function undoSecondsLeft(message: ChatMessage, now = new Date()) {
 /** The simulated family answer to what the elder just sent. */
 export function demoReply(message: ChatMessage): Pick<ChatMessage, 'kind' | 'phrase' | 'sticker'> {
   if (message.phrase === 'quick-call') return { kind: 'text', phrase: 'reply-call' }
+  if (message.phrase === 'greet-birthday') return { kind: 'text', phrase: 'reply-birthday' }
+  if (message.phrase === 'quick-fine') return { kind: 'text', phrase: 'reply-fine' }
   if (message.phrase === 'quick-miss') return { kind: 'text', phrase: 'reply-miss' }
   if (message.kind === 'sticker') return { kind: 'sticker', sticker: message.sticker === 'heart' ? 'kiss' : 'heart' }
   if (message.kind === 'photo') return { kind: 'text', phrase: 'reply-photo' }

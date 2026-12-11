@@ -321,3 +321,34 @@ input { display: block; min-height: var(--tap); font: inherit; width: 100%; bord
 @keyframes rec-pulse { to { opacity: .35; } }
 .contact-actions .call-button { grid-column: auto; }
 .chat-quick button { overflow-wrap: anywhere; font-size: .9em; padding: 4px 10px; }
+/* Family tools: speed call, "I'm fine", birthdays, favourites */
+.speed-call { display: grid; gap: 8px; margin: 6px 0 12px; }
+.speed-call h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1em; }
+.speed-call-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.speed-call-button { min-height: 190px; flex-direction: column; gap: 8px; padding: 12px; border: 2px solid #183a2c; border-radius: 24px; background: #e5eddf; white-space: normal; }
+.speed-call-button strong { font-size: 1.15em; }
+.speed-avatar { width: 84px; height: 84px; font-size: 1.9em; }
+.speed-call-action { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: #183a2c; color: #fffaf0; font-weight: 700; }
+.speed-call-grid:has(> :only-child) { grid-template-columns: 1fr; }
+.fine-card { display: flex; align-items: center; gap: 14px; width: 100%; margin: 0 0 12px; padding: 16px; border-radius: 22px; }
+.fine-button { min-height: 104px; justify-content: flex-start; text-align: left; border: 2px solid #183a2c; background: #183a2c; color: #fffaf0; }
+.fine-button svg { flex: none; width: 40px; height: 40px; }
+.fine-button span { display: grid; gap: 2px; }
+.fine-button strong { font-size: 1.2em; }
+.fine-button small { font: inherit; font-size: .85em; opacity: .9; }
+.fine-done { display: grid; gap: 8px; border: 2px solid #3d7a4e; background: #dcefdc; color: #183a2c; }
+.fine-done p { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.fine-done p svg { flex: none; color: #2f6b40; }
+.birthday-card { display: grid; gap: 10px; margin: 0 0 12px; padding: 14px; border: 2px solid #c98a3b; border-radius: 22px; background: #fff0d4; }
+.birthday-title { display: flex; align-items: center; gap: 10px; }
+.birthday-title svg { flex: none; width: 34px; height: 34px; color: #834600; }
+.birthday-card button { width: 100%; }
+.contact-actions .favourite-toggle { grid-column: 1 / -1; min-height: 56px; background: transparent; border-style: dashed; font-size: .9em; }
+.contact-actions .favourite-toggle.pinned { border-style: solid; background: #fae5ba; color: #33260f; }
+.voice-draft { display: grid; gap: 10px; padding: 14px; border: 2px solid #183a2c; border-radius: 20px; background: #fffaf0; }
+.voice-draft h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1em; }
+.voice-draft blockquote { margin: 0; padding: 12px; border-radius: 14px; background: #e5eddf; font-size: 1.15em; font-weight: 700; overflow-wrap: anywhere; }
+.voice-draft .confirm-actions { grid-template-columns: 1fr 1fr; }
+.voice-draft .yes-button { grid-column: 1 / -1; min-height: 80px; font-weight: 750; }
+.voice-draft .confirm-actions button { padding: 0 8px; white-space: normal; }
+.voice-hint { display: flex; align-items: center; gap: 8px; font-size: .85em; color: #33453b; }

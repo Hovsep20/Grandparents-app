@@ -38,6 +38,8 @@ Each day ends with a runnable demo, tests for changed behavior, and a note in DE
 
 - [x] Group and per-contact chats with text, quick replies, stickers, photo, video and voice; confirm, undo, read-aloud and simulated replies are tested.
 - [ ] Verify camera/gallery picker and voice recording on Android; review sticker and quick-reply wording with older users.
+- [x] Family tools: write-by-voice command parser (Armenian, Russian, Latin), speed-call favourites (max 2), "I'm fine" check-in with undo, birthday reminder with one-tap greeting.
+- [ ] Test the write-by-voice command with real recognised speech from older speakers.
 
 ## Day 8 — Bills and payment undo
 

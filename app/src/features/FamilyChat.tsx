@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Camera, Check, Mic, Phone, Play, Send, Smile, Square, Users, Video, Volume2, X } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, Camera, Check, Mic, Pencil, Phone, Play, Send, Smile, Square, Users, Video, Volume2, X } from 'lucide-react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { demoFamilyContacts } from '../../../shared/data/family'
@@ -87,6 +87,8 @@ export function chatLabels(language: Language) {
     micOff: 'Խոսափողը հասանելի չէ։ Կարող եք ուղարկել սթիքեր կամ արագ պատասխան։',
     mediaLost: 'Ֆայլը պահված չէ այս ցուցադրությունում։', demoVideo: 'Ցուցադրական տեսանյութ', notFound: 'Զրույցը չգտնվեց։',
     son: 'Որդի', daughter: 'Դուստր', grandson: 'Թոռ',
+    voiceDraft: 'Ձեր խոսքով գրված հաղորդագրությունը', edit: 'Փոխել',
+    voiceHint: 'Կարող եք նաև ասել Տատիկին՝ «Գրիր Արամին…»',
   } : {
     back: 'Семья', write: 'Написать', group: 'Семейная группа', members: 'участника', newMessages: 'новых',
     demo: 'Демонстрационный чат: настоящие сообщения не отправляются.',
@@ -100,6 +102,8 @@ export function chatLabels(language: Language) {
     micOff: 'Микрофон недоступен. Можно отправить стикер или быстрый ответ.',
     mediaLost: 'Файл не сохранён в этой демонстрации.', demoVideo: 'Демонстрационное видео', notFound: 'Чат не найден.',
     son: 'Сын', daughter: 'Дочь', grandson: 'Внук',
+    voiceDraft: 'Сообщение с ваших слов', edit: 'Изменить',
+    voiceHint: 'Можно сказать Татик: «Напиши Араму…»',
   }
 }
 
@@ -123,6 +127,16 @@ export function FamilyChat({ language, voice, speed }: { language: Language; voi
   const [notice, setNotice] = useState('')
   const [recordingSeconds, setRecordingSeconds] = useState<number>()
   const [, setTick] = useState(0)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [voiceDraft, setVoiceDraft] = useState<string>()
+  const textInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const incoming = (location.state as { voiceDraft?: string } | null)?.voiceDraft
+    if (incoming === undefined) return
+    setVoiceDraft(incoming || undefined)
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.key])
   const end = useRef<HTMLLIElement>(null)
   const photoInput = useRef<HTMLInputElement>(null)
   const videoInput = useRef<HTMLInputElement>(null)
@@ -133,7 +147,7 @@ export function FamilyChat({ language, voice, speed }: { language: Language; voi
 
   const messageCount = conversation?.messages.length ?? 0
   useEffect(() => { if (conversation?.unread) read(id) }, [id, conversation?.unread, read])
-  useEffect(() => { end.current?.scrollIntoView({ block: 'center' }) }, [messageCount, typingSender, draft])
+  useEffect(() => { end.current?.scrollIntoView({ block: 'center' }) }, [messageCount, typingSender, draft, voiceDraft])
   const lastMine = conversation?.messages.at(-1)?.from === 'me' ? conversation.messages.at(-1) : undefined
   const undoLeft = lastMine ? undoSecondsLeft(lastMine) : 0
   useEffect(() => {
@@ -266,7 +280,16 @@ export function FamilyChat({ language, voice, speed }: { language: Language; voi
 
     {notice && <p className="chat-notice" role="status">{notice}</p>}
 
-    {draft ? <div className="chat-confirm" role="dialog" aria-label={t.confirm[draft.kind]}>
+    {voiceDraft ? <div className="voice-draft" role="dialog" aria-label={t.voiceDraft}>
+      <h2><Mic aria-hidden="true" />{t.voiceDraft}</h2>
+      <blockquote>{voiceDraft}</blockquote>
+      <p>{t.to}{language === 'hy' ? '՝' : ':'} {title}</p>
+      <div className="confirm-actions">
+        <button className="yes-button" type="button" onClick={() => { sendMessage({ kind: 'text', text: voiceDraft }); setVoiceDraft(undefined) }}><Send aria-hidden="true" />{t.yes}</button>
+        <button type="button" onClick={() => { const text = voiceDraft; setVoiceDraft(undefined); window.setTimeout(() => { if (textInput.current) { textInput.current.value = text; textInput.current.focus() } }) }}><Pencil aria-hidden="true" />{t.edit}</button>
+        <button className="no-button" type="button" onClick={() => setVoiceDraft(undefined)}>{t.no}</button>
+      </div>
+    </div> : draft ? <div className="chat-confirm" role="dialog" aria-label={t.confirm[draft.kind]}>
       <p><strong>{t.confirm[draft.kind]}</strong></p><p>{t.to}{language === 'hy' ? '՝' : ':'} {title}</p>
       {draft.kind === 'photo' && <img src={draft.url} alt={t.photo} />}
       {draft.kind === 'video' && <video src={draft.url} controls playsInline />}
@@ -300,9 +323,10 @@ export function FamilyChat({ language, voice, speed }: { language: Language; voi
       <input ref={videoInput} type="file" accept="video/*" hidden onChange={event => { pickFile('video', event.target.files); event.target.value = '' }} />
       <form className="chat-text-form" onSubmit={submitText}>
         <label className="visually-hidden" htmlFor="chat-text">{t.placeholder}</label>
-        <input id="chat-text" name="chat-text" placeholder={t.placeholder} autoComplete="off" />
+        <input ref={textInput} id="chat-text" name="chat-text" placeholder={t.placeholder} autoComplete="off" />
         <button className="yes-button" type="submit" aria-label={t.send}><Send aria-hidden="true" /></button>
       </form>
+      <p className="voice-hint"><Mic aria-hidden="true" size={20} />{t.voiceHint}</p>
     </div>}
 
     {viewer && <div className="chat-viewer" role="dialog" aria-label={t.photo}>

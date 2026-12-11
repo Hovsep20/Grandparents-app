@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { MessageCircle, Mic, Phone, PhoneOff, Users, Video, Volume2 } from 'lucide-react'
 import { familyGroupId } from '../../../shared/chat/chat'
 import { chatLabels, useChat } from './FamilyChat'
+import { BirthdayCard, FavouriteToggle, FineButton, SpeedCall, toolLabels } from './FamilyTools'
 import { contactLocalTime, demoFamilyContacts, type FamilyContact } from '../../../shared/data/family'
 import { publishFamilyEvent } from '../services/familySync'
 
@@ -28,6 +29,7 @@ export function FamilyCalls({ labels, language, sharing }: { labels: Labels; lan
   const chunks = useRef<Blob[]>([])
   const recordTimeout = useRef<number>()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [favouriteNotice, setFavouriteNotice] = useState('')
   const chats = useChat(state => state.conversations)
   const chat = chatLabels(language)
   const unread = (id: string) => chats.find(item => item.id === id)?.unread ?? 0
@@ -128,6 +130,9 @@ export function FamilyCalls({ labels, language, sharing }: { labels: Labels; lan
 
   return <section className="family-panel">
     <h1>{labels.family}</h1>
+    <SpeedCall language={language} onCall={contact => void startCall(contact)} />
+    <FineButton language={language} sharing={sharing} />
+    <BirthdayCard language={language} />
     <aside className="missed-call"><PhoneOff aria-hidden="true" /><span>{labels.familyMissed}</span></aside>
     <Link className="family-group-card" to={'/elder/family/chat/' + familyGroupId}>
       <span className="contact-avatar" aria-hidden="true"><Users /></span>
@@ -146,9 +151,11 @@ export function FamilyCalls({ labels, language, sharing }: { labels: Labels; lan
           <Link className="write-button" to={'/elder/family/chat/' + contact.id} aria-label={`${chat.write}: ${contact.name}`}>
             <MessageCircle aria-hidden="true" />{chat.write}{badge(contact.id)}
           </Link>
+          <FavouriteToggle contact={contact} language={language} onFull={() => setFavouriteNotice(toolLabels(language).full)} />
         </div>
       </article>)}
     </div>
+    {favouriteNotice && <p className="chat-notice" role="status">{favouriteNotice}</p>}
     <section className="voice-message">
       <h2>{labels.familyRecord}</h2>
       {!recording && !messageUrl && <button type="button" className="record-button" onClick={() => void startMessage()}><Mic aria-hidden="true" />{labels.familyRecord}</button>}
