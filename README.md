@@ -24,11 +24,7 @@ Ollama must be running on this computer with `qwen3.5:4b` installed. Tatik sends
 
 Open **Settings → Voice → Voice check** (Կարգավորումներ → Ձայն → Ձայնի ստուգում). It shows what works on this computer and lets you test the speaker and the microphone.
 
-- **Armenian read-aloud** needs Azure Speech, because macOS and Windows have no Armenian voice. Create a free Azure "Speech" resource (free tier F0), then put its key and region in `.env`:
-  ```
-  AZURE_SPEECH_KEY=your-key
-  AZURE_SPEECH_REGION=westeurope
-  ```
-  Restart `npm run dev`. Without the key, Russian read-aloud uses the computer's own Russian voice.
+- **Armenian read-aloud works without any keys.** On the first `npm run dev` the server downloads a free Armenian voice once (Piper `hy_AM-gor-medium`, about 63 MB, needs internet that one time) into `server/models/`. After that it works offline on this computer. If the Voice check says the voice is still downloading, wait a few minutes and press **Test voice**. Russian read-aloud uses the computer's own Russian voice (on a Mac: Milena).
+  Optional: for the higher-quality Azure voices, put `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` in `.env`. To turn the free voice off, set `FREE_ARMENIAN_VOICE=off`.
 - **Speech recognition** without an OpenAI key uses the browser's recognition. Use **Google Chrome** (Safari, Firefox and Brave do not recognise Armenian speech) and allow the microphone for `localhost`. It needs an internet connection.
 - **Answers to free questions** need Ollama running with `qwen3.5:4b`. Without it, simple commands still work: the time, "Գրիր Արամին …", Calm Mode and pausing sharing.

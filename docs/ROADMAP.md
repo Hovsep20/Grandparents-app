@@ -103,3 +103,9 @@ Each day ends with a runnable demo, tests for changed behavior, and a note in DE
 - [x] Document a reproducible five-minute walkthrough and measured/unmeasured limitations.
 - [ ] Rehearse live and capture real screenshots on the presentation device.
 
+
+## Keyless voice
+
+- [x] Speak Armenian without API keys using a free offline Piper voice, downloaded once.
+- [x] Show the free voice status in Settings → Voice → Voice check.
+- [ ] Have native-speaking older adults rate the free voice's clarity against Azure.

@@ -2,7 +2,7 @@ import { speakOnDevice } from './speech'
 
 let current: HTMLAudioElement | undefined
 
-/** Reads text aloud: Azure voice from the server first, then a device voice. Returns false when nothing could speak. */
+/** Reads text aloud: server voice first (Azure, or the free offline Armenian voice), then a device voice. Returns false when nothing could speak. */
 export async function sayText(text: string, language: 'hy' | 'ru', voice: 'female' | 'male', speed: 'slow' | 'normal') {
   if (!text) return false
   current?.pause()

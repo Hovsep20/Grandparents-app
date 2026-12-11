@@ -5,7 +5,7 @@ import { browserRecognitionSupported, recognitionProblem, recognizeSpeech, type 
 import { sayText } from './sayText'
 import { voiceThreshold } from './recorder'
 
-type Health = { ttsConfigured?: boolean; sttConfigured?: boolean; assistantReachable?: boolean; localAssistant?: string }
+type Health = { ttsConfigured?: boolean; armenianVoice?: 'azure' | 'free' | 'free-downloading' | 'none'; sttConfigured?: boolean; assistantReachable?: boolean; localAssistant?: string }
 type Row = { ok: boolean; title: string; detail: string }
 
 function copy(language: 'hy' | 'ru') {
@@ -13,7 +13,9 @@ function copy(language: 'hy' | 'ru') {
     title: 'Ձայնի ստուգում', intro: 'Ստուգեք, թե ինչն է աշխատում այս համակարգչում։',
     hyVoice: 'Հայերեն ձայն', ruVoice: 'Ռուսերեն ձայն', recognition: 'Խոսքի ճանաչում', assistant: 'Տատիկի օգնական (Qwen)',
     azure: 'Azure ձայնը միացված է։', device: (name: string) => `Սարքի ձայն՝ ${name}`,
-    noHy: 'Չկա։ Mac-ում հայերեն ձայն չկա․ ավելացրեք AZURE_SPEECH_KEY և AZURE_SPEECH_REGION .env ֆայլում և վերագործարկեք։',
+    free: 'Անվճար հայերեն ձայն՝ աշխատում է այս համակարգչում, առանց բանալիների։',
+    freeLoading: 'Անվճար հայերեն ձայնը ներբեռնվում է (մոտ 63 ՄԲ, միայն մեկ անգամ)։ Մի քանի րոպեից սեղմեք «Փորձել ձայնը»։',
+    noHy: 'Չկա։ Գործարկեք npm run dev ինտերնետով՝ անվճար հայերեն ձայնը կներբեռնվի ավտոմատ։',
     noRu: 'Չկա։ Ավելացրեք ռուսերեն ձայն համակարգի կարգավորումներում կամ Azure բանալի։',
     serverStt: 'Սերվերի ճանաչումը միացված է։', browserStt: 'Բրաուզերի ճանաչում (Google Chrome)։ Ինտերնետ է պետք։',
     noStt: 'Չկա։ Բացեք Google Chrome-ում կամ ավելացրեք OPENAI_API_KEY .env ֆայլում։',
@@ -27,7 +29,9 @@ function copy(language: 'hy' | 'ru') {
     title: 'Проверка голоса', intro: 'Проверьте, что работает на этом компьютере.',
     hyVoice: 'Армянский голос', ruVoice: 'Русский голос', recognition: 'Распознавание речи', assistant: 'Помощник Татик (Qwen)',
     azure: 'Голос Azure подключён.', device: (name: string) => `Голос устройства: ${name}`,
-    noHy: 'Нет. На Mac нет армянского голоса: добавьте AZURE_SPEECH_KEY и AZURE_SPEECH_REGION в .env и перезапустите.',
+    free: 'Бесплатный армянский голос: работает на этом компьютере, без ключей.',
+    freeLoading: 'Бесплатный армянский голос загружается (около 63 МБ, один раз). Через несколько минут нажмите «Проверить голос».',
+    noHy: 'Нет. Запустите npm run dev с интернетом: бесплатный армянский голос загрузится автоматически.',
     noRu: 'Нет. Добавьте русский голос в настройках системы или ключ Azure.',
     serverStt: 'Серверное распознавание подключено.', browserStt: 'Распознавание браузера (Google Chrome). Нужен интернет.',
     noStt: 'Нет. Откройте в Google Chrome или добавьте OPENAI_API_KEY в .env.',
@@ -61,7 +65,9 @@ export function VoiceCheck({ language, voice, speed }: { language: 'hy' | 'ru'; 
       const hy = pickDeviceVoice(voices, 'hy')
       const ru = pickDeviceVoice(voices, 'ru')
       setRows([
-        { ok: Boolean(health?.ttsConfigured || hy), title: t.hyVoice, detail: health?.ttsConfigured ? t.azure : hy ? t.device(hy.name) : t.noHy },
+        { ok: Boolean(health?.ttsConfigured || health?.armenianVoice === 'free' || hy), title: t.hyVoice,
+          detail: health?.ttsConfigured ? t.azure : health?.armenianVoice === 'free' ? t.free
+            : health?.armenianVoice === 'free-downloading' ? t.freeLoading : hy ? t.device(hy.name) : t.noHy },
         { ok: Boolean(health?.ttsConfigured || ru), title: t.ruVoice, detail: health?.ttsConfigured ? t.azure : ru ? t.device(ru.name) : t.noRu },
         { ok: Boolean(health?.sttConfigured || browserRecognitionSupported()), title: t.recognition,
           detail: health?.sttConfigured ? t.serverStt : browserRecognitionSupported() ? t.browserStt : t.noStt },

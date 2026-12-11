@@ -2,9 +2,11 @@ import express from 'express'
 import { randomUUID } from 'node:crypto'
 import { createSttProvider } from './voice/stt'
 import { buildSpeechSsml } from './voice/tts'
+import { piperModelDownloaded, synthesizeArmenian, warmUpPiper } from './voice/piper'
 import { isFamilyEventType, type FamilyEvent } from '../../shared/data/family-events'
 
 const app = express()
+const freeVoiceEnabled = process.env.FREE_ARMENIAN_VOICE !== 'off'
 const familyEvents: FamilyEvent[] = []
 app.get('/api/health', async (_request, response) => {
   let assistantReachable = false
@@ -21,6 +23,7 @@ app.get('/api/health', async (_request, response) => {
     sttConfigured: (process.env.STT_PROVIDER || 'openai') === 'mock' || Boolean(process.env.OPENAI_API_KEY),
     sttProvider: process.env.STT_PROVIDER || 'openai',
     ttsConfigured: Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION),
+    armenianVoice: process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION ? 'azure' : freeVoiceEnabled ? (piperModelDownloaded() ? 'free' : 'free-downloading') : 'none',
     localAssistant: process.env.OLLAMA_MODEL || 'qwen3.5:4b',
     assistantReachable,
   })
@@ -117,12 +120,23 @@ Return only a JSON object with keys intent and reply. intent must be one of CALL
 app.post('/api/tts', express.json({ limit: '4kb' }), async (request, response) => {
   const key = process.env.AZURE_SPEECH_KEY
   const region = process.env.AZURE_SPEECH_REGION
-  if (!key || !region) return response.status(503).json({ error: 'Armenian speech is not configured.' })
   const text = typeof request.body?.text === 'string' ? request.body.text.trim() : ''
   if (!text || text.length > 1000) return response.status(400).json({ error: 'Text must be between 1 and 1000 characters.' })
   const language = request.body?.language === 'ru' ? 'ru' : 'hy'
   const voiceStyle = request.body?.voice === 'male' ? 'male' : 'female'
   const speed = request.body?.speed === 'normal' ? 'normal' : 'slow'
+  if (!key || !region) {
+    // No keys: Armenian uses the free offline voice; Russian uses the computer's own voice in the browser.
+    if (language !== 'hy' || !freeVoiceEnabled) return response.status(503).json({ error: 'Speech is not configured for this language.' })
+    try {
+      const wav = await synthesizeArmenian(text, speed)
+      response.setHeader('Content-Type', 'audio/wav')
+      return response.send(wav)
+    } catch (error) {
+      console.warn('[voice] Free Armenian voice failed:', error instanceof Error ? error.message : error)
+      return response.status(503).json({ error: 'The free Armenian voice is not ready yet.' })
+    }
+  }
   const ssml = buildSpeechSsml(text, language, voiceStyle, speed)
   try {
     const upstream = await fetch('https://' + region + '.tts.speech.microsoft.com/cognitiveservices/v1', {
@@ -144,6 +158,7 @@ app.post('/api/tts', express.json({ limit: '4kb' }), async (request, response) =
 })
 
 app.listen(Number(process.env.PORT ?? 8787), '127.0.0.1')
+if (freeVoiceEnabled && !(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION)) warmUpPiper()
 
 
 
