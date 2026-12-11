@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Bell, ChevronRight, MessageCircle, Phone, PhoneMissed, PhoneOff, Users, Video } from 'lucide-react'
-import { familyGroupId } from '../../../shared/chat/chat'
+import { AlertTriangle, Bell, ChevronRight, MessageCircle, Phone, PhoneMissed, PhoneOff, Video } from 'lucide-react'
+import { checkMessage, familyGroupId } from '../../../shared/chat/chat'
 import { contactLocalTime, demoFamilyContacts, type FamilyContact } from '../../../shared/data/family'
 import { publishFamilyEvent } from '../services/familySync'
 import { chatLabels, useChat } from './FamilyChat'
 import { BirthdayNotice, FineButton, SpeedCall, toolLabels } from './FamilyTools'
+import { Avatar } from './FamilyAvatar'
 
 type Labels = {
   family: string; familyMissed: string; familyCall: string; familyEnd: string; familyCameraOff: string;
@@ -59,7 +60,7 @@ export function FamilyCalls({ labels, language, sharing }: { labels: Labels; lan
 
   if (activeContact) return <section className="family-call-screen" aria-label={labels.familyCall}>
     <div className="call-remote" aria-live="polite">
-      <span className="contact-avatar call-avatar" aria-hidden="true">{activeContact.initials}</span>
+      <Avatar id={activeContact.id} className="call-avatar" />
       <h1>{activeContact.name}</h1><p>{labels.familyCalling}</p>
     </div>
     <div className="camera-preview">
@@ -71,6 +72,7 @@ export function FamilyCalls({ labels, language, sharing }: { labels: Labels; lan
   </section>
 
   const aram = demoFamilyContacts.find(contact => contact.id === 'aram')!
+  const strangers = chats.filter(item => item.stranger && !item.blocked)
 
   return <section className="fam">
     <h1>{labels.family}</h1>
@@ -93,15 +95,26 @@ export function FamilyCalls({ labels, language, sharing }: { labels: Labels; lan
     <section className="fam-section" aria-labelledby="fam-chats">
       <h2 className="fam-heading" id="fam-chats"><MessageCircle aria-hidden="true" />{tools.chats}</h2>
       <div className="fam-list">
+        {strangers.map(item => {
+          const last = item.messages.at(-1)
+          const risky = last ? checkMessage(last, item, language)?.suspicious : false
+          return <Link key={item.id} className="fam-card fam-row fam-stranger" to={'/elder/family/chat/' + item.id}>
+            <Avatar id={item.id} />
+            <span className="fam-person-text"><strong>{item.stranger!.phone}</strong>
+              <span>{risky ? <><AlertTriangle aria-hidden="true" size={18} /> {chat.suspicious}</> : chat.unknownNumber}</span></span>
+            {badge(item.id)}
+            <ChevronRight aria-hidden="true" className="fam-chevron" />
+          </Link>
+        })}
         <Link className="fam-card fam-row" to={'/elder/family/chat/' + familyGroupId}>
-          <span className="contact-avatar" aria-hidden="true"><Users /></span>
+          <Avatar id={familyGroupId} />
           <span className="fam-person-text"><strong>{chat.group}</strong><span>{demoFamilyContacts.map(contact => contact.name).join(', ')}</span></span>
           {badge(familyGroupId)}
           <ChevronRight aria-hidden="true" className="fam-chevron" />
         </Link>
         {demoFamilyContacts.map(contact => <article className="fam-card fam-person" key={contact.id}>
           <div className="fam-person-info">
-            <span className="contact-avatar" aria-hidden="true">{contact.initials}</span>
+            <Avatar id={contact.id} />
             <span className="fam-person-text"><strong>{contact.name}</strong>
               <span>{relationship(contact)} · {contact.city} · {contactLocalTime(contact, language)}</span></span>
           </div>

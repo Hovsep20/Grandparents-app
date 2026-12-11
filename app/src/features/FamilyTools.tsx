@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Cake, Check, CheckCircle2, Heart, Pencil, Phone, Star } from 'lucide-react'
+import { Cake, Camera, Check, CheckCircle2, Heart, Pencil, Phone, Star, Trash2 } from 'lucide-react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { demoFamilyContacts, type FamilyContact } from '../../../shared/data/family'
@@ -12,6 +12,7 @@ import {
 import { yerevanClock } from '../../../shared/care/reminders'
 import { publishFamilyEvent } from '../services/familySync'
 import { useChat } from './FamilyChat'
+import { Avatar, resizePhoto, usePhotos } from './FamilyAvatar'
 
 const newId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`
 const nameOf = (id: string) => demoFamilyContacts.find(contact => contact.id === id)?.name ?? id
@@ -20,7 +21,8 @@ export function toolLabels(language: Language) {
   return language === 'hy' ? {
     speedCall: 'Արագ զանգ', reminders: 'Հիշեցումներ', howAreYou: 'Ինչպե՞ս եք այսօր', chats: 'Զրույցներ',
     call: 'Զանգել', callBack: 'Հետ զանգել', edit: 'Փոխել', done: 'Պատրաստ է',
-    chooseHint: `Ընտրեք մինչև ${maxFavourites} մարդ արագ զանգի համար։`, chosen: 'Ընտրված է', choose: 'Ընտրել',
+    chooseHint: `Ընտրեք մինչև ${maxFavourites} մարդ արագ զանգի համար և դրեք նրանց նկարները։`, chosen: 'Ընտրված է', choose: 'Ընտրել',
+    photo: 'Դնել նկար', changePhoto: 'Փոխել նկարը', removePhoto: 'Հանել նկարը', photoError: 'Նկարը չհաջողվեց բացել։ Փորձեք ուրիշը։',
     full: `Կարող եք ընտրել առավելագույնը ${maxFavourites} մարդ։ Նախ հանեք մեկին։`,
     noFavourites: 'Արագ զանգի համար դեռ ոչ ոք ընտրված չէ։',
     fine: 'Ես լավ եմ ❤️', fineHint: 'Մեկ սեղմումով ասեք ամբողջ ընտանիքին', fineDone: 'Այսօր ընտանիքը գիտի, որ լավ եք',
@@ -32,7 +34,8 @@ export function toolLabels(language: Language) {
   } : {
     speedCall: 'Быстрый звонок', reminders: 'Напоминания', howAreYou: 'Как вы сегодня?', chats: 'Чаты',
     call: 'Позвонить', callBack: 'Перезвонить', edit: 'Изменить', done: 'Готово',
-    chooseHint: `Выберите до ${maxFavourites} человек для быстрого звонка.`, chosen: 'Выбран', choose: 'Выбрать',
+    chooseHint: `Выберите до ${maxFavourites} человек для быстрого звонка и поставьте их фото.`, chosen: 'Выбран', choose: 'Выбрать',
+    photo: 'Поставить фото', changePhoto: 'Сменить фото', removePhoto: 'Убрать фото', photoError: 'Не удалось открыть фото. Попробуйте другое.',
     full: `Можно выбрать не больше ${maxFavourites} человек. Сначала уберите одного.`,
     noFavourites: 'Для быстрого звонка пока никто не выбран.',
     fine: 'У меня всё хорошо ❤️', fineHint: 'Одним нажатием сообщить всей семье', fineDone: 'Сегодня семья знает, что у вас всё хорошо',
@@ -61,6 +64,9 @@ export function SpeedCall({ language, onCall }: { language: Language; onCall: (c
   const { favourites, toggle } = useFavourites()
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState('')
+  const { photos, setPhoto, removePhoto } = usePhotos()
+  const fileInput = useRef<HTMLInputElement>(null)
+  const photoFor = useRef('')
   const people = favourites.map(id => demoFamilyContacts.find(contact => contact.id === id)).filter(Boolean) as FamilyContact[]
 
   return <section className="fam-section" aria-labelledby="fam-speed">
@@ -72,19 +78,33 @@ export function SpeedCall({ language, onCall }: { language: Language; onCall: (c
       <p>{t.chooseHint}</p>
       {demoFamilyContacts.map(contact => {
         const chosen = favourites.includes(contact.id)
-        return <button key={contact.id} type="button" aria-pressed={chosen} className={'fam-card fam-row fam-choice' + (chosen ? ' chosen' : '')}
-          onClick={() => setNotice(toggle(contact.id) ? '' : t.full)}>
-          <span className="contact-avatar" aria-hidden="true">{contact.initials}</span>
-          <span className="fam-person-text"><strong>{contact.name}</strong></span>
-          <span className="fam-choice-state"><Star aria-hidden="true" fill={chosen ? 'currentColor' : 'none'} />{chosen ? t.chosen : t.choose}</span>
-        </button>
+        const ownPhoto = Boolean(photos[contact.id])
+        return <article key={contact.id} className={'fam-card fam-person' + (chosen ? ' fam-chosen' : '')}>
+          <div className="fam-person-info"><Avatar id={contact.id} /><span className="fam-person-text"><strong>{contact.name}</strong></span></div>
+          <div className="fam-actions">
+            <button type="button" aria-pressed={chosen} className={'fam-btn ' + (chosen ? 'fam-primary' : 'fam-secondary')}
+              onClick={() => setNotice(toggle(contact.id) ? '' : t.full)}>
+              <Star aria-hidden="true" fill={chosen ? 'currentColor' : 'none'} />{chosen ? t.chosen : t.choose}
+            </button>
+            <button type="button" className="fam-btn fam-secondary" onClick={() => { photoFor.current = contact.id; fileInput.current?.click() }}>
+              <Camera aria-hidden="true" />{ownPhoto ? t.changePhoto : t.photo}
+            </button>
+            {ownPhoto && <button type="button" className="fam-btn fam-secondary fam-span" onClick={() => removePhoto(contact.id)}>
+              <Trash2 aria-hidden="true" />{t.removePhoto}</button>}
+          </div>
+        </article>
       })}
+      <input ref={fileInput} type="file" accept="image/*" hidden onChange={event => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        if (file) resizePhoto(file).then(url => { setPhoto(photoFor.current, url); setNotice('') }).catch(() => setNotice(t.photoError))
+      }} />
       {notice && <p className="fam-card fam-attention" role="status">{notice}</p>}
       <button type="button" className="fam-btn fam-primary" onClick={() => { setEditing(false); setNotice('') }}><Check aria-hidden="true" />{t.done}</button>
     </div> : people.length === 0 ? <p className="fam-card">{t.noFavourites}</p> : <div className="fam-speed-grid">
       {people.map(contact => <button key={contact.id} type="button" className="fam-card fam-speed-tile"
         aria-label={`${t.call}: ${contact.name}`} onClick={() => onCall(contact)}>
-        <span className="contact-avatar fam-avatar-large" aria-hidden="true">{contact.initials}</span>
+        <Avatar id={contact.id} className="fam-avatar-large" />
         <strong>{contact.name}</strong>
         <span className="fam-btn fam-primary fam-pill"><Phone aria-hidden="true" />{t.call}</span>
       </button>)}

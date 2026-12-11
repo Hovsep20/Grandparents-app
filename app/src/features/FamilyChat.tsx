@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Camera, Check, Mic, Pencil, Phone, Play, Send, Smile, Square, Users, Video, Volume2, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Camera, Check, Mic, Pencil, Phone, Play, Send, ShieldAlert, ShieldCheck, ShieldX, Smile, Square, Video, Volume2, X } from 'lucide-react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { demoFamilyContacts } from '../../../shared/data/family'
 import {
-  appendMessage, chatStorageKey, createSeedConversations, demoReply, markRead, messageText, persistable,
-  phraseText, quickReplies, removeMessage, stickerIds, stickerLabel, stickers, totalUnread, undoSecondsLeft,
+  appendMessage, blockConversation, chatStorageKey, checkMessage, createSeedConversations, demoReply, markRead, messageText, persistable,
+  phraseText, scamReasons, speechForMessages, quickReplies, removeMessage, stickerIds, stickerLabel, stickers, totalUnread, undoSecondsLeft,
   type ChatMessage, type Conversation, type Language, type MessageKind,
 } from '../../../shared/chat/chat'
 import { sayText } from '../voice/sayText'
 import { publishFamilyEvent } from '../services/familySync'
+import { Avatar } from './FamilyAvatar'
 
 type Voice = 'female' | 'male'
 type Speed = 'slow' | 'normal'
@@ -20,6 +21,7 @@ type ChatState = {
   send: (conversationId: string, message: ChatMessage) => void
   undo: (conversationId: string, messageId: string) => void
   read: (conversationId: string) => void
+  block: (conversationId: string) => void
   reset: () => void
 }
 
@@ -55,6 +57,7 @@ export const useChat = create<ChatState>()(persist((set, get) => ({
     }))
   },
   read: (conversationId) => set(({ conversations }) => ({ conversations: markRead(conversations, conversationId) })),
+  block: (conversationId) => set(({ conversations }) => ({ conversations: blockConversation(conversations, conversationId) })),
   reset: () => {
     replyTimers.forEach(timers => timers.forEach(timer => window.clearTimeout(timer)))
     replyTimers.clear()
@@ -90,6 +93,12 @@ export function chatLabels(language: Language) {
     son: 'Որդի', daughter: 'Դուստր', grandson: 'Թոռ',
     voiceDraft: 'Ձեր խոսքով գրված հաղորդագրությունը', edit: 'Փոխել',
     voiceHint: 'Կարող եք նաև ասել Տատիկին՝ «Գրիր Արամին…»',
+    unknownNumber: 'Անհայտ համար', suspicious: 'Կասկածելի հաղորդագրություն',
+    scamTitle: 'Զգույշ․ սա կարող է խաբեություն լինել', scamAdvice: 'Մի՛ փոխանցեք գումար և մի՛ ասեք ոչ մի կոդ։ Նախ զանգեք հարազատին և ստուգեք։',
+    scamSpoken: 'Ուշադրություն․ սա կարող է խաբեություն լինել։ Գումար մի՛ փոխանցեք։', readWarning: 'Կարդալ զգուշացումը',
+    whatToDo: 'Ի՞նչ անել', safetyAdvice: 'Մի՛ պատասխանեք այս համարին։ Զանգեք Արամին և ստուգեք՝ արդյոք ամեն ինչ կարգին է։',
+    callTrusted: 'Զանգել Արամին՝ ստուգելու', block: 'Արգելափակել համարը',
+    blocked: 'Համարն արգելափակվեց (ցուցադրական)։ Այս համարից այլևս հաղորդագրություն չեք ստանա։',
   } : {
     back: 'Семья', write: 'Написать', group: 'Семейная группа', members: 'участника', newMessages: 'новых',
     demo: 'Демонстрационный чат: настоящие сообщения не отправляются.',
@@ -105,23 +114,28 @@ export function chatLabels(language: Language) {
     son: 'Сын', daughter: 'Дочь', grandson: 'Внук',
     voiceDraft: 'Сообщение с ваших слов', edit: 'Изменить',
     voiceHint: 'Можно сказать Татик: «Напиши Араму…»',
+    unknownNumber: 'Неизвестный номер', suspicious: 'Подозрительное сообщение',
+    scamTitle: 'Осторожно: это может быть мошенничество', scamAdvice: 'Не переводите деньги и не называйте коды. Сначала позвоните родным и проверьте.',
+    scamSpoken: 'Внимание: это может быть мошенничество. Не переводите деньги.', readWarning: 'Прочитать предупреждение',
+    whatToDo: 'Что делать?', safetyAdvice: 'Не отвечайте на этот номер. Позвоните Араму и проверьте, всё ли в порядке.',
+    callTrusted: 'Позвонить Араму для проверки', block: 'Заблокировать номер',
+    blocked: 'Номер заблокирован (демо). Сообщения с этого номера больше не придут.',
   }
 }
 
 const contactName = (id: string) => demoFamilyContacts.find(contact => contact.id === id)?.name ?? id
-const contactInitials = (id: string) => demoFamilyContacts.find(contact => contact.id === id)?.initials ?? '?'
 const clock = (iso: string, language: Language) => new Intl.DateTimeFormat(language === 'hy' ? 'hy-AM' : 'ru-RU',
   { timeZone: 'Asia/Yerevan', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 const duration = (seconds = 0) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`
 
 type Draft = { kind: Extract<MessageKind, 'photo' | 'video' | 'voice'>; url: string; seconds?: number }
 
-export function FamilyChat({ language, voice, speed, sharing }: { language: Language; voice: Voice; speed: Speed; sharing: boolean }) {
+export function FamilyChat({ language, voice, speed, sharing, autoRead }: { language: Language; voice: Voice; speed: Speed; sharing: boolean; autoRead: boolean }) {
   const { id = '' } = useParams()
   const t = chatLabels(language)
   const conversation = useChat(state => state.conversations.find(item => item.id === id))
   const typingSender = useChat(state => state.typing[id])
-  const { send, undo, read } = useChat()
+  const { send, undo, read, block } = useChat()
   const [draft, setDraft] = useState<Draft>()
   const [stickersOpen, setStickersOpen] = useState(false)
   const [viewer, setViewer] = useState<string>()
@@ -147,6 +161,23 @@ export function FamilyChat({ language, voice, speed, sharing }: { language: Lang
   const keepRecording = useRef(true)
 
   const messageCount = conversation?.messages.length ?? 0
+  const nameOf = (sender: string) => conversation?.stranger && sender === conversation.id ? conversation.stranger.phone : contactName(sender)
+  // New incoming messages: check for scams and, if enabled, read them aloud once.
+  const seen = useRef<{ id: string; ids: Set<string> }>()
+  useEffect(() => {
+    if (!conversation) return
+    const incoming = conversation.messages.filter(message => message.from !== 'me')
+    if (seen.current?.id !== id) {
+      const unread = conversation.unread > 0 ? incoming.slice(-conversation.unread) : []
+      seen.current = { id, ids: new Set(incoming.filter(message => !unread.includes(message)).map(message => message.id)) }
+    }
+    const fresh = incoming.filter(message => !seen.current!.ids.has(message.id))
+    if (!fresh.length) return
+    fresh.forEach(message => seen.current!.ids.add(message.id))
+    const risky = fresh.some(message => checkMessage(message, conversation, language)?.suspicious)
+    if (risky) void publishFamilyEvent('scam-alert', sharing)
+    if (autoRead) void sayText((risky ? t.scamSpoken + ' ' : '') + speechForMessages(fresh, language, nameOf), language, voice, speed)
+  }, [id, messageCount])
   useEffect(() => { if (conversation?.unread) read(id) }, [id, conversation?.unread, read])
   useEffect(() => { end.current?.scrollIntoView({ block: 'center' }) }, [messageCount, typingSender, draft, voiceDraft])
   const lastMine = conversation?.messages.at(-1)?.from === 'me' ? conversation.messages.at(-1) : undefined
@@ -164,7 +195,7 @@ export function FamilyChat({ language, voice, speed, sharing }: { language: Lang
 
   if (!conversation) return <section className="panel"><p>{t.notFound}</p><Link className="settings-link" to="/elder/family">{t.back}</Link></section>
 
-  const title = conversation.group ? t.group : contactName(conversation.id)
+  const title = conversation.group ? t.group : nameOf(conversation.id)
   const contact = demoFamilyContacts.find(item => item.id === conversation.id)
   const relation = contact?.relationship === 'son' ? t.son : contact?.relationship === 'daughter' ? t.daughter : t.grandson
   const say = (text: string) => { if (text) void sayText(text, language, voice, speed) }
@@ -224,7 +255,7 @@ export function FamilyChat({ language, voice, speed, sharing }: { language: Lang
     if (!draft) return
     if (yes) sendMessage({ kind: draft.kind, media: draft.url, seconds: draft.seconds })
     if (yes && draft.kind === 'voice') void publishFamilyEvent('voice-message', sharing)
-    else URL.revokeObjectURL(draft.url)
+    if (!yes) URL.revokeObjectURL(draft.url)
     setDraft(undefined)
   }
 
@@ -233,10 +264,12 @@ export function FamilyChat({ language, voice, speed, sharing }: { language: Lang
     const text = messageText(message, language)
     const caption = (message.kind === 'photo' || message.kind === 'video') && text ? <p className="chat-text">{text}</p> : null
     const posterVideo = message.kind === 'video' && message.media?.startsWith('data:image')
+    const risk = checkMessage(message, conversation!, language)
+    const risky = Boolean(risk?.suspicious)
     return <li key={message.id} className={'chat-row ' + (mine ? 'mine' : 'theirs')}>
-      {!mine && <span className="contact-avatar chat-avatar" aria-hidden="true">{contactInitials(message.from)}</span>}
-      <div className={'chat-bubble kind-' + message.kind}>
-        {!mine && conversation!.group && <p className="chat-sender">{contactName(message.from)}</p>}
+      {!mine && <Avatar id={message.from} className="chat-avatar" />}
+      <div className={'chat-bubble kind-' + message.kind + (risky ? ' chat-risky' : '')}>
+        {!mine && conversation!.group && <p className="chat-sender">{nameOf(message.from)}</p>}
         {message.kind === 'text' && <p className="chat-text">{text}</p>}
         {message.kind === 'sticker' && message.sticker && <p className="chat-sticker" role="img" aria-label={text}>
           <span aria-hidden="true">{stickers[message.sticker].emoji}</span><strong>{text}</strong></p>}
@@ -255,7 +288,13 @@ export function FamilyChat({ language, voice, speed, sharing }: { language: Lang
         {caption}
         <p className="chat-meta"><time dateTime={message.createdAt}>{clock(message.createdAt, language)}</time>
           {mine && <span><Check aria-hidden="true" size={18} />{t.sent}</span>}</p>
-        {!mine && text && message.kind !== 'voice' && message.kind !== 'sticker' && <button type="button" className="chat-read" onClick={() => say(text)}>
+        {risky && <div className="chat-scam" role="alert">
+          <p className="chat-scam-title"><AlertTriangle aria-hidden="true" />{t.scamTitle}</p>
+          <ul>{risk!.signals.map(signal => <li key={signal}>{scamReasons[signal][language]}</li>)}</ul>
+          <p>{t.scamAdvice}</p>
+          <button type="button" className="chat-read" onClick={() => say(t.scamSpoken + ' ' + text)}><Volume2 aria-hidden="true" />{t.readWarning}</button>
+        </div>}
+        {!mine && !risky && text && message.kind !== 'voice' && message.kind !== 'sticker' && <button type="button" className="chat-read" onClick={() => say(text)}>
           <Volume2 aria-hidden="true" />{t.readAloud}</button>}
         {mine && message.id === lastMine?.id && undoLeft > 0 && <button type="button" className="chat-undo" onClick={() => undo(id, message.id)}>
           {t.undo} · {undoLeft}</button>}
@@ -267,22 +306,33 @@ export function FamilyChat({ language, voice, speed, sharing }: { language: Lang
     <div className="chat-header">
       <Link className="chat-back" to="/elder/family"><ArrowLeft aria-hidden="true" />{t.back}</Link>
       <div className="chat-title">
-        <span className="contact-avatar" aria-hidden="true">{conversation.group ? <Users /> : contactInitials(conversation.id)}</span>
-        <div><h1>{title}</h1><p>{conversation.group ? `${conversation.members.length} ${t.members}` : relation}</p></div>
-        {!conversation.group && <Link className="chat-call" to={'/elder/family?call=' + conversation.id} aria-label={`${t.call}: ${title}`}><Phone aria-hidden="true" /></Link>}
+        <Avatar id={conversation.id} />
+        <div><h1>{title}</h1><p>{conversation.group ? `${conversation.members.length} ${t.members}` : conversation.stranger ? t.unknownNumber : relation}</p></div>
+        {!conversation.group && !conversation.stranger && <Link className="chat-call" to={'/elder/family?call=' + conversation.id} aria-label={`${t.call}: ${title}`}><Phone aria-hidden="true" /></Link>}
       </div>
       <p className="chat-demo-note">{t.demo}</p>
     </div>
 
     <ol className="chat-messages" aria-live="polite">
       {conversation.messages.map(bubble)}
-      {typingSender && <li className="chat-row theirs"><p className="chat-typing">{contactName(typingSender)} {t.typing}</p></li>}
+      {typingSender && <li className="chat-row theirs"><p className="chat-typing">{nameOf(typingSender)} {t.typing}</p></li>}
       <li ref={end} aria-hidden="true" />
     </ol>
 
     {notice && <p className="chat-notice" role="status">{notice}</p>}
 
-    {voiceDraft ? <div className="voice-draft" role="dialog" aria-label={t.voiceDraft}>
+    {conversation.stranger ? (conversation.blocked
+      ? <div className="fam-card fam-success" role="status">
+          <p className="fam-notice-text"><ShieldCheck aria-hidden="true" /><span>{t.blocked}</span></p>
+          <Link className="fam-btn fam-secondary" to="/elder/family"><ArrowLeft aria-hidden="true" />{t.back}</Link>
+        </div>
+      : <div className="fam-card fam-notice chat-safety">
+          <h2 className="fam-heading"><ShieldAlert aria-hidden="true" />{t.whatToDo}</h2>
+          <p>{t.safetyAdvice}</p>
+          <Link className="fam-btn fam-primary" to="/elder/family?call=aram"><Phone aria-hidden="true" />{t.callTrusted}</Link>
+          <button type="button" className="fam-btn fam-secondary" onClick={() => block(id)}><ShieldX aria-hidden="true" />{t.block}</button>
+        </div>)
+    : voiceDraft ? <div className="voice-draft" role="dialog" aria-label={t.voiceDraft}>
       <h2><Mic aria-hidden="true" />{t.voiceDraft}</h2>
       <blockquote>{voiceDraft}</blockquote>
       <p>{t.to}{language === 'hy' ? '՝' : ':'} {title}</p>

@@ -1,4 +1,5 @@
 import { demoFamilyContacts } from '../data/family'
+import { assessScam, type ScamAssessment, type ScamSignal } from '../scam/rules'
 
 export type Language = 'hy' | 'ru'
 export type MessageKind = 'text' | 'sticker' | 'photo' | 'video' | 'voice'
@@ -18,11 +19,17 @@ export type ChatMessage = {
   seconds?: number
   createdAt: string
 }
-export type Conversation = { id: string; members: string[]; group: boolean; unread: number; messages: ChatMessage[] }
+export type Conversation = {
+  id: string; members: string[]; group: boolean; unread: number; messages: ChatMessage[]
+  /** Set for a number that is not in the family list. */
+  stranger?: { phone: string }
+  blocked?: boolean
+}
 
 export const chatStorageKey = 'tatik-family-chat-v1'
 export const chatUndoSeconds = 10
 export const familyGroupId = 'family-group'
+export const strangerId = 'unknown-number'
 
 export const stickers = {
   heart: { emoji: '❤️', hy: 'Սիրում եմ', ru: 'Люблю' },
@@ -55,6 +62,7 @@ export const phrases = {
   'greet-birthday': { hy: 'Ծնունդդ շնորհավոր, սիրելիս 🎂❤️ Առողջություն և երջանկություն։', ru: 'С днём рождения 🎂❤️ Здоровья и счастья!' },
   'reply-birthday': { hy: 'Շնորհակալություն, սիրելիս ❤️ Վաղը կգամ քեզ մոտ 🎂', ru: 'Спасибо ❤️ Завтра приеду к тебе 🎂' },
   'reply-fine': { hy: 'Ուրախ ենք լսել ❤️', ru: 'Рады слышать ❤️' },
+  'scam-grandson': { hy: 'Տատիկ, ես եմ՝ քո թոռը։ Վթարի եմ ենթարկվել, շտապ գումար փոխանցիր այս քարտին։ Ծնողներիս ոչինչ չասես։', ru: 'Бабушка, это я, твой внук. Попал в аварию, срочно переведи деньги на эту карту. Родителям ничего не говори.' },
   'reply-miss': { hy: 'Մենք էլ ենք կարոտել, շուտով կգանք ❤️', ru: 'Мы тоже скучаем, скоро приедем ❤️' },
 } as const
 export type PhraseKey = keyof typeof phrases
@@ -87,6 +95,9 @@ export function createSeedConversations(now = new Date()): Conversation[] {
       msg('aram', 'text', 300, { phrase: 'group-morning' }),
       msg('narek', 'sticker', 290, { sticker: 'heart' }),
       msg('mariam', 'photo', 45, { phrase: 'group-cake', media: demoPicture('🎂', '#f8d9c4', '#f3b49a') }),
+    ] },
+    { id: strangerId, members: [strangerId], group: false, unread: 1, stranger: { phone: '+44 7700 900123' }, messages: [
+      msg(strangerId, 'text', 12, { phrase: 'scam-grandson' }),
     ] },
     { id: 'aram', members: ['aram'], group: false, unread: 1, messages: [
       msg('aram', 'text', 1500, { phrase: 'aram-pills' }),
@@ -145,4 +156,49 @@ export function demoReply(message: ChatMessage): Pick<ChatMessage, 'kind' | 'phr
 export function persistable(conversations: Conversation[]): Conversation[] {
   return conversations.map(item => ({ ...item, messages: item.messages.map(message =>
     message.media?.startsWith('blob:') ? { ...message, media: undefined, mediaLost: true } : message) }))
+}
+
+/* ---------- Scam check for incoming chat messages ---------- */
+
+/** Runs the Scam Shield rules on any incoming message; numbers outside Armenia count as foreign. */
+export function checkMessage(message: ChatMessage, conversation: Conversation, language: Language): ScamAssessment | null {
+  if (message.from === 'me') return null
+  const text = messageText(message, language)
+  if (!text) return null
+  const phone = conversation.stranger?.phone
+  return assessScam({ text, unknownForeignNumber: Boolean(phone && !phone.startsWith('+374')) })
+}
+
+export const scamReasons: Record<ScamSignal, { hy: string; ru: string }> = {
+  'secret-code': { hy: 'Խնդրում է գաղտնի կոդ կամ գաղտնաբառ', ru: 'Просит секретный код или пароль' },
+  'blocked-card': { hy: 'Ասում է, որ քարտը արգելափակված է', ru: 'Говорит, что карта заблокирована' },
+  'pension-error': { hy: 'Ասում է, որ թոշակի հետ խնդիր կա', ru: 'Говорит о проблеме с пенсией' },
+  'relative-danger': { hy: 'Ասում է, որ հարազատը փորձանքի մեջ է', ru: 'Говорит, что родственник в беде' },
+  urgency: { hy: 'Շտապեցնում է', ru: 'Торопит' },
+  'install-or-link': { hy: 'Խնդրում է սեղմել հղում կամ տեղադրել հավելված', ru: 'Просит нажать ссылку или установить приложение' },
+  'prize-or-refund': { hy: 'Խոստանում է մրցանակ կամ գումար', ru: 'Обещает приз или деньги' },
+  'unknown-foreign-number': { hy: 'Անծանոթ արտասահմանյան համար', ru: 'Незнакомый иностранный номер' },
+}
+
+export function blockConversation(conversations: Conversation[], conversationId: string) {
+  return conversations.map(item => item.id === conversationId ? { ...item, blocked: true, unread: 0 } : item)
+}
+
+/* ---------- Reading new messages aloud ---------- */
+
+const kindWords = {
+  photo: { hy: 'Լուսանկար', ru: 'Фото' },
+  video: { hy: 'Տեսանյութ', ru: 'Видео' },
+  voice: { hy: 'Ձայնային հաղորդագրություն', ru: 'Голосовое сообщение' },
+} as const
+
+/** One spoken text for several new messages: "Արամ՝ ... Մարիամ՝ Լուսանկար՝ ..." */
+export function speechForMessages(messages: ChatMessage[], language: Language, nameOf: (id: string) => string) {
+  const separator = language === 'hy' ? '՝' : ':'
+  return messages.filter(message => message.from !== 'me').map(message => {
+    const text = messageText(message, language)
+    const kind = message.kind === 'photo' || message.kind === 'video' || message.kind === 'voice' ? kindWords[message.kind][language] : ''
+    const body = kind && text ? `${kind}${separator} ${text}` : kind || text
+    return `${nameOf(message.from)}${separator} ${body}`
+  }).join(' ').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim()
 }

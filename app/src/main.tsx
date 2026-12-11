@@ -25,8 +25,9 @@ import { sharingCommand } from '../../shared/voice/privacy'
 import { publishFamilyEvent } from './services/familySync'
 import './style.css'
 
-type Preferences = { language: 'hy' | 'ru'; large: boolean; hold: boolean; voice: 'female' | 'male'; speed: 'slow' | 'normal'; sharing: boolean; toggleHold: () => void; switchLanguage: () => void; resize: () => void; setVoice: (voice: 'female' | 'male') => void; setSpeed: (speed: 'slow' | 'normal') => void; setSharing: (sharing: boolean) => void }
+type Preferences = { autoRead: boolean; toggleAutoRead: () => void; language: 'hy' | 'ru'; large: boolean; hold: boolean; voice: 'female' | 'male'; speed: 'slow' | 'normal'; sharing: boolean; toggleHold: () => void; switchLanguage: () => void; resize: () => void; setVoice: (voice: 'female' | 'male') => void; setSpeed: (speed: 'slow' | 'normal') => void; setSharing: (sharing: boolean) => void }
 const usePreferences = create<Preferences>()(persist((set) => ({
+  autoRead: true, toggleAutoRead: () => set(({ autoRead }) => ({ autoRead: !autoRead })),
   language: 'hy', large: false, hold: false, voice: 'female', speed: 'slow', sharing: false,
   toggleHold: () => set(({ hold }) => ({ hold: !hold })),
   switchLanguage: () => set(({ language }) => ({ language: language === 'hy' ? 'ru' : 'hy' })),
@@ -66,7 +67,7 @@ async function answerQuestion(phrase: string) {
 }
 
 function App() {
-  const { language, large, hold, voice, speed, sharing, toggleHold, switchLanguage, resize, setVoice, setSpeed, setSharing } = usePreferences()
+  const { autoRead, toggleAutoRead, language, large, hold, voice, speed, sharing, toggleHold, switchLanguage, resize, setVoice, setSpeed, setSharing } = usePreferences()
   const t = language === 'hy' ? hy : ru
   const [inputOpen, setInputOpen] = useState(false)
   const [answer, setAnswer] = useState('')
@@ -123,7 +124,7 @@ function App() {
           ? <FamilyCalls labels={t} language={language} sharing={sharing} />
           : key === 'bills' ? <Bills labels={t} language={language} voice={voice} speed={speed} sharing={sharing} />
             : key === 'help' ? <ScamShield labels={t} language={language} voice={voice} speed={speed} sharing={sharing} /> : panel(t[key])} />)}
-        <Route path="/elder/family/chat/:id" element={<FamilyChat language={language} voice={voice} speed={speed} sharing={sharing} />} />
+        <Route path="/elder/family/chat/:id" element={<FamilyChat language={language} voice={voice} speed={speed} sharing={sharing} autoRead={autoRead} />} />
         <Route path="/family" element={<FamilyDashboard labels={{ ...t, familyRelease: language === 'hy' ? 'Հաստատել, որ ընտանիքը արձագանքում է' : 'Подтвердить, что семья реагирует', familyEvents: {
           payment: t.eventPayment, 'payment-approval': t.eventPaymentApproval, 'voice-message': t.eventVoiceMessage,
           'scam-alert': t.eventScamAlert, 'calm-mode': t.eventCalmMode, 'calm-release': language === 'hy' ? 'Ընտանիքը հաստատեց օգնության արձագանքը' : 'Семья подтвердила получение сигнала', 'missed-medicine': t.eventMissedMedicine,
@@ -150,6 +151,11 @@ function App() {
           <h2>{t.speedSetting}</h2><div className="setting-options">
             <button aria-pressed={speed === 'slow'} onClick={() => setSpeed('slow')}>{t.slowSpeed}</button>
             <button aria-pressed={speed === 'normal'} onClick={() => setSpeed('normal')}>{t.normalSpeed}</button>
+          </div>
+          <h2>{language === 'hy' ? 'Նոր հաղորդագրություններ' : 'Новые сообщения'}</h2><div className="setting-options">
+            <button aria-pressed={autoRead} onClick={toggleAutoRead}>{language === 'hy'
+              ? `Ավտոմատ կարդալ բարձրաձայն՝ ${autoRead ? 'միացված' : 'անջատված'}`
+              : `Читать вслух автоматически: ${autoRead ? 'вкл.' : 'выкл.'}`}</button>
           </div><p>{t.demo}</p>
         </section>} />
         <Route path="/settings/privacy" element={<section className="panel"><h1>{t.familyPrivacy}</h1><Link className="settings-link" to="/settings">{t.settings}</Link>
