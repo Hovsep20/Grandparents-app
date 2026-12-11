@@ -13,3 +13,5 @@ Open the `docs` folder as a vault in Obsidian for the roadmap, decisions, and de
 
 This checkpoint contains the bilingual interface foundation. The six feature routes are placeholders, and the mic opens the typed fallback.
 
+
+The microphone now records locally. Settings offers tap-to-talk or hold-to-talk, and the Write button opens the typed fallback. Speech transcription is pending.
