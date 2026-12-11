@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Cake, CheckCircle2, Heart, Phone, Star } from 'lucide-react'
+import { Cake, Check, CheckCircle2, Heart, Pencil, Phone, Star } from 'lucide-react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { demoFamilyContacts, type FamilyContact } from '../../../shared/data/family'
@@ -18,27 +18,33 @@ const nameOf = (id: string) => demoFamilyContacts.find(contact => contact.id ===
 
 export function toolLabels(language: Language) {
   return language === 'hy' ? {
-    speedCall: 'Արագ զանգ', pin: 'Արագ զանգ', pinned: 'Արագ զանգում է', full: `Կարող եք ընտրել առավելագույնը ${maxFavourites} մարդ։ Նախ հանեք մեկին։`,
-    noFavourites: 'Ընտրեք մինչև 2 մարդ՝ աստղիկով, և նրանք կհայտնվեն այստեղ։',
+    speedCall: 'Արագ զանգ', reminders: 'Հիշեցումներ', howAreYou: 'Ինչպե՞ս եք այսօր', chats: 'Զրույցներ',
+    call: 'Զանգել', callBack: 'Հետ զանգել', edit: 'Փոխել', done: 'Պատրաստ է',
+    chooseHint: `Ընտրեք մինչև ${maxFavourites} մարդ արագ զանգի համար։`, chosen: 'Ընտրված է', choose: 'Ընտրել',
+    full: `Կարող եք ընտրել առավելագույնը ${maxFavourites} մարդ։ Նախ հանեք մեկին։`,
+    noFavourites: 'Արագ զանգի համար դեռ ոչ ոք ընտրված չէ։',
     fine: 'Ես լավ եմ ❤️', fineHint: 'Մեկ սեղմումով ասեք ամբողջ ընտանիքին', fineDone: 'Այսօր ընտանիքը գիտի, որ լավ եք',
     fineSent: 'Ուղարկվեց ընտանիքի խմբին', undo: 'Չեղարկել',
     birthdayToday: (name: string) => `Այսօր ${name}ի ծննդյան օրն է`,
     birthdayTomorrow: (name: string) => `Վաղը ${name}ի ծննդյան օրն է`,
     birthdayIn: (name: string, days: number) => `${days} օրից ${name}ի ծննդյան օրն է`,
-    greet: 'Շնորհավորել 🎂', greeted: 'Շնորհավորել եք ✓', openChat: 'Բացել զրույցը',
+    greet: 'Շնորհավորել', greeted: 'Շնորհավորել եք', openChat: 'Բացել զրույցը',
   } : {
-    speedCall: 'Быстрый звонок', pin: 'Быстрый звонок', pinned: 'В быстром звонке', full: `Можно выбрать не больше ${maxFavourites} человек. Сначала уберите одного.`,
-    noFavourites: 'Отметьте звёздочкой до 2 человек, и они появятся здесь.',
+    speedCall: 'Быстрый звонок', reminders: 'Напоминания', howAreYou: 'Как вы сегодня?', chats: 'Чаты',
+    call: 'Позвонить', callBack: 'Перезвонить', edit: 'Изменить', done: 'Готово',
+    chooseHint: `Выберите до ${maxFavourites} человек для быстрого звонка.`, chosen: 'Выбран', choose: 'Выбрать',
+    full: `Можно выбрать не больше ${maxFavourites} человек. Сначала уберите одного.`,
+    noFavourites: 'Для быстрого звонка пока никто не выбран.',
     fine: 'У меня всё хорошо ❤️', fineHint: 'Одним нажатием сообщить всей семье', fineDone: 'Сегодня семья знает, что у вас всё хорошо',
     fineSent: 'Отправлено в семейную группу', undo: 'Отменить',
     birthdayToday: (name: string) => `Сегодня день рождения: ${name}`,
     birthdayTomorrow: (name: string) => `Завтра день рождения: ${name}`,
     birthdayIn: (name: string, days: number) => `Через ${days} дн. день рождения: ${name}`,
-    greet: 'Поздравить 🎂', greeted: 'Вы поздравили ✓', openChat: 'Открыть чат',
+    greet: 'Поздравить', greeted: 'Вы поздравили', openChat: 'Открыть чат',
   }
 }
 
-/* ---------- Favourites ---------- */
+/* ---------- Speed call ---------- */
 
 type FavouriteState = { favourites: string[]; toggle: (id: string) => boolean }
 export const useFavourites = create<FavouriteState>()(persist((set, get) => ({
@@ -52,28 +58,38 @@ export const useFavourites = create<FavouriteState>()(persist((set, get) => ({
 
 export function SpeedCall({ language, onCall }: { language: Language; onCall: (contact: FamilyContact) => void }) {
   const t = toolLabels(language)
-  const favourites = useFavourites(state => state.favourites)
+  const { favourites, toggle } = useFavourites()
+  const [editing, setEditing] = useState(false)
+  const [notice, setNotice] = useState('')
   const people = favourites.map(id => demoFamilyContacts.find(contact => contact.id === id)).filter(Boolean) as FamilyContact[]
-  return <section className="speed-call" aria-label={t.speedCall}>
-    <h2><Star aria-hidden="true" />{t.speedCall}</h2>
-    {people.length === 0 ? <p>{t.noFavourites}</p> : <div className="speed-call-grid">
-      {people.map(contact => <button key={contact.id} type="button" className="speed-call-button" onClick={() => onCall(contact)}>
-        <span className="contact-avatar speed-avatar" aria-hidden="true">{contact.initials}</span>
+
+  return <section className="fam-section" aria-labelledby="fam-speed">
+    <div className="fam-heading-row">
+      <h2 className="fam-heading" id="fam-speed"><Star aria-hidden="true" />{t.speedCall}</h2>
+      {!editing && <button type="button" className="fam-btn fam-secondary fam-small" onClick={() => setEditing(true)}><Pencil aria-hidden="true" />{t.edit}</button>}
+    </div>
+    {editing ? <div className="fam-list">
+      <p>{t.chooseHint}</p>
+      {demoFamilyContacts.map(contact => {
+        const chosen = favourites.includes(contact.id)
+        return <button key={contact.id} type="button" aria-pressed={chosen} className={'fam-card fam-row fam-choice' + (chosen ? ' chosen' : '')}
+          onClick={() => setNotice(toggle(contact.id) ? '' : t.full)}>
+          <span className="contact-avatar" aria-hidden="true">{contact.initials}</span>
+          <span className="fam-person-text"><strong>{contact.name}</strong></span>
+          <span className="fam-choice-state"><Star aria-hidden="true" fill={chosen ? 'currentColor' : 'none'} />{chosen ? t.chosen : t.choose}</span>
+        </button>
+      })}
+      {notice && <p className="fam-card fam-attention" role="status">{notice}</p>}
+      <button type="button" className="fam-btn fam-primary" onClick={() => { setEditing(false); setNotice('') }}><Check aria-hidden="true" />{t.done}</button>
+    </div> : people.length === 0 ? <p className="fam-card">{t.noFavourites}</p> : <div className="fam-speed-grid">
+      {people.map(contact => <button key={contact.id} type="button" className="fam-card fam-speed-tile"
+        aria-label={`${t.call}: ${contact.name}`} onClick={() => onCall(contact)}>
+        <span className="contact-avatar fam-avatar-large" aria-hidden="true">{contact.initials}</span>
         <strong>{contact.name}</strong>
-        <span className="speed-call-action"><Phone aria-hidden="true" />{language === 'hy' ? 'Զանգել' : 'Позвонить'}</span>
+        <span className="fam-btn fam-primary fam-pill"><Phone aria-hidden="true" />{t.call}</span>
       </button>)}
     </div>}
   </section>
-}
-
-export function FavouriteToggle({ contact, language, onFull }: { contact: FamilyContact; language: Language; onFull: () => void }) {
-  const t = toolLabels(language)
-  const pinned = useFavourites(state => state.favourites.includes(contact.id))
-  const toggle = useFavourites(state => state.toggle)
-  return <button type="button" className={'favourite-toggle' + (pinned ? ' pinned' : '')} aria-pressed={pinned}
-    onClick={() => { if (!toggle(contact.id)) onFull() }}>
-    <Star aria-hidden="true" fill={pinned ? 'currentColor' : 'none'} />{pinned ? t.pinned : t.pin}
-  </button>
 }
 
 /* ---------- "I'm fine" ---------- */
@@ -115,19 +131,21 @@ export function FineButton({ language, sharing }: { language: Language; sharing:
     setSent(undefined)
   }
 
-  if (left > 0) return <section className="fine-card fine-done" role="status">
-    <p><CheckCircle2 aria-hidden="true" />{t.fineSent}</p>
-    <button type="button" className="chat-undo" onClick={undoFine}>{t.undo} · {left}</button>
+  return <section className="fam-section" aria-labelledby="fam-fine">
+    <h2 className="fam-heading" id="fam-fine"><Heart aria-hidden="true" />{t.howAreYou}</h2>
+    {left > 0 ? <div className="fam-card fam-success" role="status">
+      <p className="fam-notice-text"><CheckCircle2 aria-hidden="true" /><span>{t.fineSent}</span></p>
+      <button type="button" className="fam-btn fam-secondary" onClick={undoFine}>{t.undo} · {left}</button>
+    </div> : done ? <p className="fam-card fam-success fam-notice-text" role="status"><CheckCircle2 aria-hidden="true" /><span>{t.fineDone}</span></p>
+      : <button type="button" className="fam-btn fam-primary fam-big" onClick={sayFine}>
+        <span><strong>{t.fine}</strong><small>{t.fineHint}</small></span>
+      </button>}
   </section>
-  if (done) return <section className="fine-card fine-done" role="status"><p><CheckCircle2 aria-hidden="true" />{t.fineDone}</p></section>
-  return <button type="button" className="fine-card fine-button" onClick={sayFine}>
-    <Heart aria-hidden="true" /><span><strong>{t.fine}</strong><small>{t.fineHint}</small></span>
-  </button>
 }
 
 /* ---------- Birthdays ---------- */
 
-export function BirthdayCard({ language }: { language: Language }) {
+export function BirthdayNotice({ language }: { language: Language }) {
   const t = toolLabels(language)
   const navigate = useNavigate()
   const send = useChat(state => state.send)
@@ -146,10 +164,11 @@ export function BirthdayCard({ language }: { language: Language }) {
     openChat()
   }
 
-  return <section className="birthday-card">
-    <p className="birthday-title"><Cake aria-hidden="true" /><strong>{title}</strong></p>
+  return <article className={'fam-card fam-notice' + (greeted ? ' fam-success' : '')}>
+    <p className="fam-notice-text">{greeted ? <CheckCircle2 aria-hidden="true" /> : <Cake aria-hidden="true" />}
+      <span>{title}{greeted && <> · {t.greeted}</>}</span></p>
     {greeted
-      ? <button type="button" className="no-button" onClick={openChat}>{t.greeted} · {t.openChat}</button>
-      : <button type="button" className="yes-button" onClick={greet}>{t.greet}</button>}
-  </section>
+      ? <button type="button" className="fam-btn fam-secondary" onClick={openChat}>{t.openChat}</button>
+      : <button type="button" className="fam-btn fam-primary" onClick={greet}><Cake aria-hidden="true" />{t.greet}</button>}
+  </article>
 }

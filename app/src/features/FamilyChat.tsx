@@ -10,6 +10,7 @@ import {
   type ChatMessage, type Conversation, type Language, type MessageKind,
 } from '../../../shared/chat/chat'
 import { sayText } from '../voice/sayText'
+import { publishFamilyEvent } from '../services/familySync'
 
 type Voice = 'female' | 'male'
 type Speed = 'slow' | 'normal'
@@ -115,7 +116,7 @@ const duration = (seconds = 0) => `${Math.floor(seconds / 60)}:${String(Math.rou
 
 type Draft = { kind: Extract<MessageKind, 'photo' | 'video' | 'voice'>; url: string; seconds?: number }
 
-export function FamilyChat({ language, voice, speed }: { language: Language; voice: Voice; speed: Speed }) {
+export function FamilyChat({ language, voice, speed, sharing }: { language: Language; voice: Voice; speed: Speed; sharing: boolean }) {
   const { id = '' } = useParams()
   const t = chatLabels(language)
   const conversation = useChat(state => state.conversations.find(item => item.id === id))
@@ -222,6 +223,7 @@ export function FamilyChat({ language, voice, speed }: { language: Language; voi
   function confirmDraft(yes: boolean) {
     if (!draft) return
     if (yes) sendMessage({ kind: draft.kind, media: draft.url, seconds: draft.seconds })
+    if (yes && draft.kind === 'voice') void publishFamilyEvent('voice-message', sharing)
     else URL.revokeObjectURL(draft.url)
     setDraft(undefined)
   }

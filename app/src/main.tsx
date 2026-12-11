@@ -123,7 +123,7 @@ function App() {
           ? <FamilyCalls labels={t} language={language} sharing={sharing} />
           : key === 'bills' ? <Bills labels={t} language={language} voice={voice} speed={speed} sharing={sharing} />
             : key === 'help' ? <ScamShield labels={t} language={language} voice={voice} speed={speed} sharing={sharing} /> : panel(t[key])} />)}
-        <Route path="/elder/family/chat/:id" element={<FamilyChat language={language} voice={voice} speed={speed} />} />
+        <Route path="/elder/family/chat/:id" element={<FamilyChat language={language} voice={voice} speed={speed} sharing={sharing} />} />
         <Route path="/family" element={<FamilyDashboard labels={{ ...t, familyRelease: language === 'hy' ? 'Հաստատել, որ ընտանիքը արձագանքում է' : 'Подтвердить, что семья реагирует', familyEvents: {
           payment: t.eventPayment, 'payment-approval': t.eventPaymentApproval, 'voice-message': t.eventVoiceMessage,
           'scam-alert': t.eventScamAlert, 'calm-mode': t.eventCalmMode, 'calm-release': language === 'hy' ? 'Ընտանիքը հաստատեց օգնության արձագանքը' : 'Семья подтвердила получение сигнала', 'missed-medicine': t.eventMissedMedicine,
