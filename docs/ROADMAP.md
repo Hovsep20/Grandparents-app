@@ -34,6 +34,11 @@ Each day ends with a runnable demo, tests for changed behavior, and a note in DE
 
 - [x] Implement the simulated call and voice-message flows; Android permission smoke test remains.
 
+## Family chat (demo)
+
+- [x] Group and per-contact chats with text, quick replies, stickers, photo, video and voice; confirm, undo, read-aloud and simulated replies are tested.
+- [ ] Verify camera/gallery picker and voice recording on Android; review sticker and quick-reply wording with older users.
+
 ## Day 8 — Bills and payment undo
 
 - [x] Implement four simulated bills, read-back, family approval threshold, and undo; route remains fully simulated.

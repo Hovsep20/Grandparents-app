@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Mic, Phone, PhoneOff, Video, Volume2 } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { MessageCircle, Mic, Phone, PhoneOff, Users, Video, Volume2 } from 'lucide-react'
+import { familyGroupId } from '../../../shared/chat/chat'
+import { chatLabels, useChat } from './FamilyChat'
 import { contactLocalTime, demoFamilyContacts, type FamilyContact } from '../../../shared/data/family'
 import { publishFamilyEvent } from '../services/familySync'
 
@@ -24,6 +27,11 @@ export function FamilyCalls({ labels, language, sharing }: { labels: Labels; lan
   const recorder = useRef<MediaRecorder>()
   const chunks = useRef<Blob[]>([])
   const recordTimeout = useRef<number>()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const chats = useChat(state => state.conversations)
+  const chat = chatLabels(language)
+  const unread = (id: string) => chats.find(item => item.id === id)?.unread ?? 0
+  const badge = (id: string) => unread(id) > 0 && <span className="unread-badge" aria-label={`${unread(id)} ${chat.newMessages}`}>{unread(id)}</span>
 
   useEffect(() => {
     if (!messageSent) return
@@ -37,6 +45,13 @@ export function FamilyCalls({ labels, language, sharing }: { labels: Labels; lan
     if (recordTimeout.current) window.clearTimeout(recordTimeout.current)
   }, [])
   useEffect(() => () => { if (messageUrl) URL.revokeObjectURL(messageUrl) }, [messageUrl])
+
+  useEffect(() => {
+    const requested = demoFamilyContacts.find(contact => contact.id === searchParams.get('call'))
+    if (!requested) return
+    setSearchParams({}, { replace: true })
+    void startCall(requested)
+  }, [searchParams])
 
   async function startCall(contact: FamilyContact) {
     callStream.current?.getTracks().forEach(track => track.stop())
@@ -114,14 +129,24 @@ export function FamilyCalls({ labels, language, sharing }: { labels: Labels; lan
   return <section className="family-panel">
     <h1>{labels.family}</h1>
     <aside className="missed-call"><PhoneOff aria-hidden="true" /><span>{labels.familyMissed}</span></aside>
+    <Link className="family-group-card" to={'/elder/family/chat/' + familyGroupId}>
+      <span className="contact-avatar" aria-hidden="true"><Users /></span>
+      <span className="contact-details"><strong>{chat.group}</strong><span>{demoFamilyContacts.map(contact => contact.name).join(', ')}</span></span>
+      {badge(familyGroupId)}
+    </Link>
     <div className="contact-list">
       {demoFamilyContacts.map(contact => <article className="contact-card" key={contact.id}>
         <span className="contact-avatar" aria-hidden="true">{contact.initials}</span>
         <div className="contact-details"><h2>{contact.name}</h2><p>{relationship(contact)}</p>
           <p>{contact.city} · {contactLocalTime(contact, language)}</p></div>
-        <button className="call-button" type="button" aria-label={`${labels.familyCall}: ${contact.name}`} onClick={() => void startCall(contact)}>
-          <Phone aria-hidden="true" />{labels.familyCall}
-        </button>
+        <div className="contact-actions">
+          <button className="call-button" type="button" aria-label={`${labels.familyCall}: ${contact.name}`} onClick={() => void startCall(contact)}>
+            <Phone aria-hidden="true" />{labels.familyCall}
+          </button>
+          <Link className="write-button" to={'/elder/family/chat/' + contact.id} aria-label={`${chat.write}: ${contact.name}`}>
+            <MessageCircle aria-hidden="true" />{chat.write}{badge(contact.id)}
+          </Link>
+        </div>
       </article>)}
     </div>
     <section className="voice-message">

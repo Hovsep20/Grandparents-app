@@ -10,6 +10,7 @@ import { ru } from '../../shared/strings/ru'
 import { isTimeQuestion } from '../../shared/voice/normalize'
 import { VoiceInput } from './voice/VoiceInput'
 import { FamilyCalls } from './features/FamilyCalls'
+import { FamilyChat, useUnreadCount } from './features/FamilyChat'
 import { Bills } from './features/Bills'
 import { FamilyDashboard } from './features/FamilyDashboard'
 import { ScamShield } from './features/ScamShield'
@@ -69,6 +70,7 @@ function App() {
   const [answer, setAnswer] = useState('')
   const [calmOpen, setCalmOpen] = useState(false)
   const location = useLocation()
+  const unreadChats = useUnreadCount()
   const handleQuestion = (phrase: string) => {
     if (isCalmTrigger(phrase, language)) {
       setCalmOpen(true)
@@ -96,7 +98,8 @@ function App() {
             <h1>{t.hello}</h1><p>{t.weather} · {date(language, { hour: '2-digit', minute: '2-digit' })}</p></section>
           <nav className="tile-grid" aria-label={t.home}>{tiles.map((key, index) => {
             const Icon = icons[index]
-            return <Link className="tile" key={key} to={'/elder/' + key}><span><Icon size={30} aria-hidden="true" /></span>{t[key]}</Link>
+            return <Link className="tile" key={key} to={'/elder/' + key}><span><Icon size={30} aria-hidden="true" /></span>{t[key]}
+              {key === 'family' && unreadChats > 0 && <em className="tile-badge">{unreadChats} {language === 'hy' ? 'նոր' : 'новых'}</em>}</Link>
           })}</nav><button className="calm-entry" type="button" onClick={() => setCalmOpen(true)}><HeartPulse aria-hidden="true" />{language === 'hy' ? 'Հանգստության ռեժիմ' : 'Режим спокойствия'}</button></>} />
         {tiles.map((key) => <Route key={key} path={'/elder/' + key} element={key === 'paper'
           ? <DocumentReader language={language} />
@@ -106,6 +109,7 @@ function App() {
           ? <FamilyCalls labels={t} language={language} sharing={sharing} />
           : key === 'bills' ? <Bills labels={t} language={language} voice={voice} speed={speed} sharing={sharing} />
             : key === 'help' ? <ScamShield labels={t} language={language} voice={voice} speed={speed} sharing={sharing} /> : panel(t[key])} />)}
+        <Route path="/elder/family/chat/:id" element={<FamilyChat language={language} voice={voice} speed={speed} />} />
         <Route path="/family" element={<FamilyDashboard labels={{ ...t, familyRelease: language === 'hy' ? 'Հաստատել, որ ընտանիքը արձագանքում է' : 'Подтвердить, что семья реагирует', familyEvents: {
           payment: t.eventPayment, 'payment-approval': t.eventPaymentApproval, 'voice-message': t.eventVoiceMessage,
           'scam-alert': t.eventScamAlert, 'calm-mode': t.eventCalmMode, 'calm-release': language === 'hy' ? 'Ընտանիքը հաստատեց օգնության արձագանքը' : 'Семья подтвердила получение сигнала', 'missed-medicine': t.eventMissedMedicine,
