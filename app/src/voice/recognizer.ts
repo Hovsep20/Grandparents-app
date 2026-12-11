@@ -34,10 +34,15 @@ export function browserRecognitionSupported() {
 }
 
 /** Plain-language reason for a browser recognition failure, or undefined for harmless ones. */
-export function recognitionProblem(code: string | undefined, language: 'hy' | 'ru') {
+export function recognitionProblem(code: string | undefined, language: 'hy' | 'ru', microphoneWorked = false) {
   const hy = language === 'hy'
+  // The recording worked, so the microphone is allowed: the browser's recognition service refused instead.
+  if (microphoneWorked && code === 'not-allowed') code = 'service-not-allowed'
   switch (code) {
-    case 'not-allowed': case 'service-not-allowed':
+    case 'service-not-allowed':
+      return hy ? 'Խոսափողն աշխատում է, բայց այս բրաուզերի խոսքի ճանաչումը չի աշխատում։ Սպասեք, մինչև անվճար հայերեն ճանաչումը պատրաստ լինի (Կարգավորումներ → Ձայն → Ձայնի ստուգում), կամ գրեք հարցը։'
+        : 'Микрофон работает, но распознавание речи в этом браузере недоступно. Откройте Google Chrome или напишите вопрос.'
+    case 'not-allowed':
       return hy ? 'Բրաուզերը թույլ չի տալիս օգտագործել խոսափողը։ Թույլատրեք խոսափողը հասցեի տողի կողքի նշանից։'
         : 'Браузер не разрешает микрофон. Разрешите его значком рядом с адресной строкой.'
     case 'language-not-supported':

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Mic, VolumeX } from 'lucide-react'
 import { startRecorder } from './recorder'
-import { chooseTranscript, recognitionProblem, recognizeSpeech, type BrowserRecognizer } from './recognizer'
+import { recognitionProblem, recognizeSpeech, type BrowserRecognizer } from './recognizer'
 import { speakOnDevice } from './speech'
+import { bestTranscript, transcribeOnServer } from './serverStt'
 import { fixedPhraseId } from '../../../shared/strings/voice-phrases'
 
 type Labels = {
@@ -119,19 +120,10 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
         setAudio(URL.createObjectURL(wav))
         setStatus('understanding')
         void (async () => {
-          let heard = ''
-          try {
-            const result = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav })
-            if (result.ok) {
-              const payload = await result.json() as { text?: string }
-              heard = payload.text?.trim() || ''
-            }
-          } catch { /* Browser speech recognition remains the offline fallback. */ }
-          if (heard) browser?.stop()
-          else heard = chooseTranscript(await browser?.finish() ?? '', latestTranscript.current)
+          const heard = await bestTranscript(await transcribeOnServer(wav, language), browser, latestTranscript.current)
           if (id !== requestId.current) return
           if (!heard) {
-            setProblem(recognitionProblem(browser ? browser.error() : 'unsupported', language) ?? '')
+            setProblem(recognitionProblem(browser ? browser.error() : 'unsupported', language, true) ?? '')
             setStatus('unheard')
             onKeyboard()
             return

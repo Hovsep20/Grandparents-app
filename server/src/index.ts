@@ -1,12 +1,14 @@
 import express from 'express'
 import { randomUUID } from 'node:crypto'
-import { createSttProvider } from './voice/stt'
+import { createSttProvider, defaultSttProviderName } from './voice/stt'
+import { LocalSttNotReady, localSttDownloaded, localSttState, warmUpLocalStt } from './voice/stt/local'
 import { buildSpeechSsml } from './voice/tts'
 import { piperModelDownloaded, synthesizeArmenian, warmUpPiper } from './voice/piper'
 import { isFamilyEventType, type FamilyEvent } from '../../shared/data/family-events'
 
 const app = express()
 const freeVoiceEnabled = process.env.FREE_ARMENIAN_VOICE !== 'off'
+const sttProviderName = defaultSttProviderName(process.env)
 const familyEvents: FamilyEvent[] = []
 app.get('/api/health', async (_request, response) => {
   let assistantReachable = false
@@ -20,8 +22,10 @@ app.get('/api/health', async (_request, response) => {
   } catch { /* Ollama is not running. */ }
   response.json({
     status: 'ok',
-    sttConfigured: (process.env.STT_PROVIDER || 'openai') === 'mock' || Boolean(process.env.OPENAI_API_KEY),
-    sttProvider: process.env.STT_PROVIDER || 'openai',
+    sttConfigured: sttProviderName === 'mock' || (sttProviderName === 'openai' && Boolean(process.env.OPENAI_API_KEY)) || (sttProviderName === 'local' && localSttState() === 'ready'),
+    sttProvider: sttProviderName,
+    speechRecognition: sttProviderName !== 'local' ? sttProviderName
+      : localSttState() === 'ready' ? 'local' : localSttState() === 'failed' ? 'local-failed' : localSttDownloaded() ? 'local-loading' : 'local-downloading',
     ttsConfigured: Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION),
     armenianVoice: process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION ? 'azure' : freeVoiceEnabled ? (piperModelDownloaded() ? 'free' : 'free-downloading') : 'none',
     localAssistant: process.env.OLLAMA_MODEL || 'qwen3.5:4b',
@@ -47,17 +51,19 @@ app.post('/api/stt', express.raw({ type: 'audio/wav', limit: '2mb' }), async (re
     return response.status(400).json({ error: 'A WAV recording is required.' })
   }
   try {
-    const provider = createSttProvider(process.env.STT_PROVIDER || 'openai', {
+    const language = request.get('X-Tatik-Language') === 'ru' ? 'ru-RU' : 'hy-AM'
+    const provider = createSttProvider(sttProviderName, {
       apiKey: process.env.OPENAI_API_KEY,
       model: process.env.OPENAI_STT_MODEL || 'gpt-4o-transcribe',
       mockText: process.env.STT_MOCK_TEXT,
     })
     const result = await provider.transcribe(request.body, {
-      languageHints: ['hy-AM', 'ru-RU'],
+      languageHints: language === 'ru-RU' ? ['ru-RU', 'hy-AM'] : ['hy-AM', 'ru-RU'],
       phraseHints: ['Արամ', 'լույսի վարձ', 'գազի վարձ', 'թոշակ', 'էլեկտրականություն', 'պոլիկլինիկա'],
     })
-    return response.json(result)
+    return response.json({ ...result, provider: sttProviderName })
   } catch (error) {
+    if (error instanceof LocalSttNotReady) return response.status(503).json({ error: error.message })
     if (error instanceof Error && (error.message.includes('required when') || error.message.includes('Unsupported STT_PROVIDER'))) {
       return response.status(503).json({ error: error.message })
     }
@@ -159,6 +165,7 @@ app.post('/api/tts', express.json({ limit: '4kb' }), async (request, response) =
 
 app.listen(Number(process.env.PORT ?? 8787), '127.0.0.1')
 if (freeVoiceEnabled && !(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION)) warmUpPiper()
+if (sttProviderName === 'local') warmUpLocalStt()
 
 
 

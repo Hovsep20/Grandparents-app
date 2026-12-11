@@ -108,4 +108,6 @@ Each day ends with a runnable demo, tests for changed behavior, and a note in DE
 
 - [x] Speak Armenian without API keys using a free offline Piper voice, downloaded once.
 - [x] Show the free voice status in Settings → Voice → Voice check.
+- [x] Recognise Armenian speech without API keys with a free local Whisper model (browser recognition as backup).
+- [ ] Measure local recognition accuracy on real recordings of older speakers and tune the command parser for its mistakes.
 - [ ] Have native-speaking older adults rate the free voice's clarity against Azure.

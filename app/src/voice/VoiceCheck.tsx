@@ -3,9 +3,10 @@ import { CheckCircle2, Mic, Square, Volume2, XCircle } from 'lucide-react'
 import { pickDeviceVoice, loadDeviceVoices } from './speech'
 import { browserRecognitionSupported, recognitionProblem, recognizeSpeech, type BrowserRecognizer } from './recognizer'
 import { sayText } from './sayText'
-import { voiceThreshold } from './recorder'
+import { startRecorder } from './recorder'
+import { bestTranscript, transcribeOnServer } from './serverStt'
 
-type Health = { ttsConfigured?: boolean; armenianVoice?: 'azure' | 'free' | 'free-downloading' | 'none'; sttConfigured?: boolean; assistantReachable?: boolean; localAssistant?: string }
+type Health = { speechRecognition?: string; ttsConfigured?: boolean; armenianVoice?: 'azure' | 'free' | 'free-downloading' | 'none'; sttConfigured?: boolean; assistantReachable?: boolean; localAssistant?: string }
 type Row = { ok: boolean; title: string; detail: string }
 
 function copy(language: 'hy' | 'ru') {
@@ -17,7 +18,10 @@ function copy(language: 'hy' | 'ru') {
     freeLoading: 'Անվճար հայերեն ձայնը ներբեռնվում է (մոտ 63 ՄԲ, միայն մեկ անգամ)։ Մի քանի րոպեից սեղմեք «Փորձել ձայնը»։',
     noHy: 'Չկա։ Գործարկեք npm run dev ինտերնետով՝ անվճար հայերեն ձայնը կներբեռնվի ավտոմատ։',
     noRu: 'Չկա։ Ավելացրեք ռուսերեն ձայն համակարգի կարգավորումներում կամ Azure բանալի։',
-    serverStt: 'Սերվերի ճանաչումը միացված է։', browserStt: 'Բրաուզերի ճանաչում (Google Chrome)։ Ինտերնետ է պետք։',
+    serverStt: 'Սերվերի ճանաչումը միացված է։', localStt: 'Անվճար հայերեն ճանաչում՝ աշխատում է այս համակարգչում, առանց բանալիների։',
+    localSttLoading: 'Անվճար հայերեն ճանաչումը ներբեռնվում է (մոտ 410 ՄԲ, միայն մեկ անգամ)։ Մինչ այդ օգտագործվում է բրաուզերի ճանաչումը։',
+    localSttFailed: 'Անվճար հայերեն ճանաչումը չներբեռնվեց։ Ստուգեք ինտերնետը և վերագործարկեք npm run dev։',
+    checking: 'Ճանաչում եմ…', browserStt: 'Բրաուզերի ճանաչում (Google Chrome)։ Ինտերնետ է պետք։',
     noStt: 'Չկա։ Բացեք Google Chrome-ում կամ ավելացրեք OPENAI_API_KEY .env ֆայլում։',
     assistantOk: 'Աշխատում է։', assistantOff: (model: string) => `Չի աշխատում։ Միացրեք Ollama-ն և տեղադրեք ${model} մոդելը։ Առանց դրա աշխատում են միայն պարզ հրամանները։`,
     serverOff: 'Սերվերը չի պատասխանում։ Գործարկեք npm run dev։',
@@ -33,7 +37,10 @@ function copy(language: 'hy' | 'ru') {
     freeLoading: 'Бесплатный армянский голос загружается (около 63 МБ, один раз). Через несколько минут нажмите «Проверить голос».',
     noHy: 'Нет. Запустите npm run dev с интернетом: бесплатный армянский голос загрузится автоматически.',
     noRu: 'Нет. Добавьте русский голос в настройках системы или ключ Azure.',
-    serverStt: 'Серверное распознавание подключено.', browserStt: 'Распознавание браузера (Google Chrome). Нужен интернет.',
+    serverStt: 'Серверное распознавание подключено.', localStt: 'Бесплатное распознавание армянской речи: работает на этом компьютере, без ключей. Русская речь распознаётся браузером.',
+    localSttLoading: 'Бесплатное распознавание армянской речи загружается (около 410 МБ, один раз). Пока используется распознавание браузера.',
+    localSttFailed: 'Бесплатное распознавание не загрузилось. Проверьте интернет и перезапустите npm run dev.',
+    checking: 'Распознаю…', browserStt: 'Распознавание браузера (Google Chrome). Нужен интернет.',
     noStt: 'Нет. Откройте в Google Chrome или добавьте OPENAI_API_KEY в .env.',
     assistantOk: 'Работает.', assistantOff: (model: string) => `Не работает. Запустите Ollama и установите модель ${model}. Без неё работают только простые команды.`,
     serverOff: 'Сервер не отвечает. Запустите npm run dev.',
@@ -53,6 +60,7 @@ export function VoiceCheck({ language, voice, speed }: { language: 'hy' | 'ru'; 
   const [micResult, setMicResult] = useState('')
   const peak = useRef(0)
   const stopMic = useRef<() => void>()
+  const cancelMic = useRef<() => void>()
 
   useEffect(() => {
     let cancelled = false
@@ -70,12 +78,15 @@ export function VoiceCheck({ language, voice, speed }: { language: 'hy' | 'ru'; 
             : health?.armenianVoice === 'free-downloading' ? t.freeLoading : hy ? t.device(hy.name) : t.noHy },
         { ok: Boolean(health?.ttsConfigured || ru), title: t.ruVoice, detail: health?.ttsConfigured ? t.azure : ru ? t.device(ru.name) : t.noRu },
         { ok: Boolean(health?.sttConfigured || browserRecognitionSupported()), title: t.recognition,
-          detail: health?.sttConfigured ? t.serverStt : browserRecognitionSupported() ? t.browserStt : t.noStt },
+          detail: health?.speechRecognition === 'local' ? t.localStt
+            : health?.speechRecognition === 'local-downloading' || health?.speechRecognition === 'local-loading' ? t.localSttLoading + (browserRecognitionSupported() ? '' : ' ' + t.noStt)
+            : health?.speechRecognition === 'local-failed' ? t.localSttFailed
+            : health?.sttConfigured ? t.serverStt : browserRecognitionSupported() ? t.browserStt : t.noStt },
         { ok: Boolean(health?.assistantReachable), title: t.assistant,
           detail: !health ? t.serverOff : health.assistantReachable ? t.assistantOk : t.assistantOff(health.localAssistant || 'qwen3.5:4b') },
       ])
     })()
-    return () => { cancelled = true; stopMic.current?.() }
+    return () => { cancelled = true }
   }, [language])
 
   async function testVoice() {
@@ -86,43 +97,39 @@ export function VoiceCheck({ language, voice, speed }: { language: 'hy' | 'ru'; 
   async function testMic() {
     setMicResult('')
     peak.current = 0
-    let stream: MediaStream
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
-    } catch {
-      setMicResult(t.micDenied)
-      setMicState('done')
-      return
-    }
-    const context = new AudioContext()
-    const analyser = context.createAnalyser()
-    context.createMediaStreamSource(stream).connect(analyser)
-    const frame = new Float32Array(analyser.fftSize)
-    const timer = window.setInterval(() => {
-      analyser.getFloatTimeDomainData(frame)
-      const value = Math.sqrt(frame.reduce((sum, sample) => sum + sample * sample, 0) / frame.length)
-      peak.current = Math.max(peak.current, value)
-      setLevel(Math.min(1, value * 8))
-    }, 60)
-    const recognizer: BrowserRecognizer = recognizeSpeech(language, text => setMicResult(`${t.heard} ${text}`))
-    setMicState('listening')
-    let finished = false
-    const finish = async () => {
-      if (finished) return
-      finished = true
+    const abort = new AbortController()
+    let browser: BrowserRecognizer | undefined
+    const done = async (wav: Blob | null) => {
       window.clearTimeout(limit)
-      window.clearInterval(timer)
-      stream.getTracks().forEach(track => track.stop())
-      void context.close()
-      const text = await recognizer.finish()
-      const problem = recognitionProblem(recognizer.error(), language)
+      stopMic.current = undefined
       setLevel(0)
+      if (!wav) {
+        browser?.stop()
+        setMicState('done')
+        setMicResult(recognitionProblem(browser?.error(), language) ?? (peak.current < 0.1 ? t.tooQuiet : t.nothing))
+        return
+      }
       setMicState('done')
-      setMicResult(text ? `${t.heard} ${text}` : problem ?? (peak.current < voiceThreshold ? t.tooQuiet : t.nothing))
+      setMicResult(t.checking)
+      const text = await bestTranscript(await transcribeOnServer(wav, language), browser)
+      setMicResult(text ? `${t.heard} ${text}` : recognitionProblem(browser?.error(), language, true) ?? t.nothing)
     }
-    const limit = window.setTimeout(() => void finish(), 7000)
-    stopMic.current = () => void finish()
+    let limit = 0
+    try {
+      const stop = await startRecorder(value => { peak.current = Math.max(peak.current, value); setLevel(value) }, wav => void done(wav), abort.signal)
+      browser = recognizeSpeech(language, () => undefined)
+      setMicState('listening')
+      limit = window.setTimeout(stop, 7000)
+      stopMic.current = stop
+      cancelMic.current = () => { browser?.stop(); abort.abort() }
+    } catch {
+      abort.abort()
+      setMicState('done')
+      setMicResult(t.micDenied)
+    }
   }
+
+  useEffect(() => () => cancelMic.current?.(), [])
 
   return <section className="voice-check fam-section" aria-labelledby="voice-check-title">
     <h2 className="fam-heading" id="voice-check-title"><Volume2 aria-hidden="true" />{t.title}</h2>
