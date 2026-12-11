@@ -1,4 +1,140 @@
 import express from 'express'
+import { randomUUID } from 'node:crypto'
+import { createSttProvider } from './voice/stt'
+import { buildSpeechSsml } from './voice/tts'
+import { isFamilyEventType, type FamilyEvent } from '../../shared/data/family-events'
+
 const app = express()
-app.get('/api/health', (_request, response) => response.json({ status: 'ok', simulated: true }))
+const familyEvents: FamilyEvent[] = []
+app.get('/api/health', (_request, response) => response.json({
+  status: 'ok',
+  sttConfigured: (process.env.STT_PROVIDER || 'openai') === 'mock' || Boolean(process.env.OPENAI_API_KEY),
+  sttProvider: process.env.STT_PROVIDER || 'openai',
+  ttsConfigured: Boolean(process.env.AZURE_SPEECH_KEY && process.env.AZURE_SPEECH_REGION),
+  localAssistant: process.env.OLLAMA_MODEL || 'qwen3.5:4b',
+}))
+
+app.get('/api/family/events', (_request, response) => response.json(familyEvents))
+app.post('/api/family/events', express.json({ limit: '1kb' }), (request, response) => {
+  if (!isFamilyEventType(request.body?.type)) return response.status(400).json({ error: 'Unknown family event type.' })
+  const suppliedId = request.body?.id
+  const id = typeof suppliedId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(suppliedId) ? suppliedId : randomUUID()
+  const event: FamilyEvent = { id, type: request.body.type, createdAt: new Date().toISOString() }
+  const existingIndex = familyEvents.findIndex(item => item.id === id)
+  if (existingIndex >= 0) familyEvents[existingIndex] = event
+  else familyEvents.push(event)
+  if (familyEvents.length > 100) familyEvents.splice(0, familyEvents.length - 100)
+  return response.status(201).json(event)
+})
+
+app.post('/api/stt', express.raw({ type: 'audio/wav', limit: '2mb' }), async (request, response) => {
+  if (!Buffer.isBuffer(request.body) || request.body.length < 44) {
+    return response.status(400).json({ error: 'A WAV recording is required.' })
+  }
+  try {
+    const provider = createSttProvider(process.env.STT_PROVIDER || 'openai', {
+      apiKey: process.env.OPENAI_API_KEY,
+      model: process.env.OPENAI_STT_MODEL || 'gpt-4o-transcribe',
+      mockText: process.env.STT_MOCK_TEXT,
+    })
+    const result = await provider.transcribe(request.body, {
+      languageHints: ['hy-AM', 'ru-RU'],
+      phraseHints: ['Արամ', 'լույսի վարձ', 'գազի վարձ', 'թոշակ', 'էլեկտրականություն', 'պոլիկլինիկա'],
+    })
+    return response.json(result)
+  } catch (error) {
+    if (error instanceof Error && (error.message.includes('required when') || error.message.includes('Unsupported STT_PROVIDER'))) {
+      return response.status(503).json({ error: error.message })
+    }
+    return response.status(502).json({ error: 'Transcription service is unavailable.' })
+  }
+})
+
+app.post("/api/assistant", express.json({ limit: "4kb" }), async (request, response) => {
+  const utterance = typeof request.body?.text === "string" ? request.body.text.trim() : ""
+  if (!utterance || utterance.length > 500) {
+    return response.status(400).json({ error: "Text must be between 1 and 500 characters." })
+  }
+  const safeText = utterance.replace(/\d{4,}/g, "[redacted]")
+  try {
+    const upstream = await fetch((process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434") + "/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: process.env.OLLAMA_MODEL || "qwen3.5:4b",
+        stream: false,
+        think: false,
+        options: { num_predict: 96, temperature: 0.2 },
+        format: "json",
+        messages: [
+          { role: "system", content: `You are Tatik (Տատիկ), a patient voice assistant in a university HCI prototype for older Armenian adults aged 65 and older. The purpose is to help people use everyday digital services with voice or large buttons, and help family support them remotely with the older person's consent.
+
+The six home areas are family calls, simulated bills, reading a paper, medicine reminders, simulated public services, and help. Memory notes and daily check-ins are also planned. Speak in clear, natural Eastern Armenian by default. Understand Armenian, transliterated Armenian, and common Russian words mixed into Armenian. Use short sentences and plain words. Be warm and respectful, never childish. State uncertainty plainly.
+
+The application is a prototype. All payments, bills, pensions, public services, calls, messages, medicines, and family data are simulated. Never say that you completed a call, payment, message, booking, medicine action, or government action. You only classify the request and suggest the next safe step. The interface must show confirmation before any simulated action. Never ask for, store, or repeat passwords, PINs, card numbers, or one-time codes. If the person shares a sequence of four or more digits, do not repeat it. If someone asks about medicine, do not recommend doses. For urgent danger, tell them to use the Help button or contact a trusted person.
+
+Return only a JSON object with keys intent and reply. intent must be one of CALL_CONTACT, PAY_BILL, CHECK_BILL, READ_MESSAGES, READ_PAPER, CHECK_PENSION, MEDICINE_TAKEN, REMEMBER_NOTE, RECALL_NOTE, HELP_SOS, WHAT_TIME, REPEAT, YES, NO, CLARIFY, OTHER. reply must be a short user-facing response in the user's language. For unclear requests choose CLARIFY and ask one short question. Do not include markdown.` },
+          { role: "user", content: safeText },
+        ],
+      }),
+      signal: AbortSignal.timeout(90000),
+    })
+    const payload = await upstream.json() as { message?: { content?: string }; error?: string }
+    if (!upstream.ok) return response.status(502).json({ error: payload.error || "Local Qwen model failed." })
+    const rawAnswer = (payload.message?.content || "").trim()
+    let answer: { intent?: string; reply?: string }
+    try {
+      answer = JSON.parse(rawAnswer) as { intent?: string; reply?: string }
+    } catch {
+      return response.status(502).json({ error: "Local Qwen returned an invalid response." })
+    }
+    const allowedIntents = new Set([
+      "CALL_CONTACT", "PAY_BILL", "CHECK_BILL", "READ_MESSAGES", "READ_PAPER", "CHECK_PENSION",
+      "MEDICINE_TAKEN", "REMEMBER_NOTE", "RECALL_NOTE", "HELP_SOS", "WHAT_TIME", "REPEAT",
+      "YES", "NO", "CLARIFY", "OTHER",
+    ])
+    if (!answer.reply || !allowedIntents.has(answer.intent || "")) {
+      return response.status(502).json({ error: "Local Qwen response failed validation." })
+    }
+    return response.json({ text: answer.reply, intent: answer.intent })
+  } catch {
+    return response.status(502).json({ error: "Local Qwen is not responding. Check Ollama on this computer." })
+  }
+})
+
+app.post('/api/tts', express.json({ limit: '4kb' }), async (request, response) => {
+  const key = process.env.AZURE_SPEECH_KEY
+  const region = process.env.AZURE_SPEECH_REGION
+  if (!key || !region) return response.status(503).json({ error: 'Armenian speech is not configured.' })
+  const text = typeof request.body?.text === 'string' ? request.body.text.trim() : ''
+  if (!text || text.length > 1000) return response.status(400).json({ error: 'Text must be between 1 and 1000 characters.' })
+  const language = request.body?.language === 'ru' ? 'ru' : 'hy'
+  const voiceStyle = request.body?.voice === 'male' ? 'male' : 'female'
+  const speed = request.body?.speed === 'normal' ? 'normal' : 'slow'
+  const ssml = buildSpeechSsml(text, language, voiceStyle, speed)
+  try {
+    const upstream = await fetch('https://' + region + '.tts.speech.microsoft.com/cognitiveservices/v1', {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': key,
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+      },
+      body: ssml,
+      signal: AbortSignal.timeout(20000),
+    })
+    if (!upstream.ok) return response.status(502).json({ error: 'Speech provider failed.' })
+    response.setHeader('Content-Type', 'audio/mpeg')
+    return response.send(Buffer.from(await upstream.arrayBuffer()))
+  } catch {
+    return response.status(502).json({ error: 'Speech service is unavailable.' })
+  }
+})
+
 app.listen(Number(process.env.PORT ?? 8787), '127.0.0.1')
+
+
+
+
+
+

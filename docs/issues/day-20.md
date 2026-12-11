@@ -1,4 +1,5 @@
 # Day 20 — Defense rehearsal and delivery
 
-- [ ] Rehearse live, capture screenshots and document measured limitations.
-- [ ] Run the changed flow and relevant tests. Record results and blockers.
+- [x] Update the defense guide with a five-minute walkthrough, reproducible setup, and honest feature limitations.
+- [x] Record automated build/test/type/service-worker checks and measured vs. unmeasured results.
+- [ ] Rehearse on the presentation device and capture real screenshots; the available browser window could not be opened from this workspace.

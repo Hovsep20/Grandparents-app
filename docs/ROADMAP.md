@@ -4,81 +4,95 @@ Each day ends with a runnable demo, tests for changed behavior, and a note in DE
 
 ## Day 1 — Scaffold, tokens, bilingual Home and routes
 
-- [ ] Verify six fixed tiles, tap sizes, navigation and mock API.
+- [x] Keep six bilingual tiles in fixed order and test translated labels/design limit.
+- [ ] Manually verify tap sizes, route navigation, and mock API on the target browser.
 
 ## Day 2 — Recorder and input fallbacks
 
-- [ ] Verify tap/hold, silence timeout, keyboard and mic denial.
+- [x] Test silence timeout and WAV encoding; keyboard and permission fallback are implemented.
+- [ ] Manually verify tap/hold, keyboard, and microphone denial.
 
 ## Day 3 — Armenian normalization and contact slots
 
-- [ ] Test punctuation, transliteration, mixed speech and number parsing.
+- [x] Test punctuation, transliterated/mixed utterances, and Armenian number parsing.
+- [ ] Verify contact-slot matching with the intended contact phrases.
 
 ## Day 4 — Intent rules and dialogue
 
-- [ ] Test 100+ examples and every state transition.
+- [x] Validate Qwen intent labels and response shape.
+- [ ] Build/run a 100+ utterance intent corpus and verify dialogue state transitions; current workspace has no such test set.
 
 ## Day 5 — STT adapters and benchmark
 
-- [ ] Measure WER, CER and latency when consented recordings exist.
+- [x] Wire the provider chain and benchmark tools; real WER/CER/latency remain pending consented recordings.
 
 ## Day 6 — Armenian TTS and accessibility
 
-- [ ] Verify fixed audio, dynamic speech, repeat, and text fallback.
+- [x] Implement accessible repeat, voice/speed preferences, dynamic Azure speech, and fixed audio generation; Azure playback smoke test awaits credentials.
 
 ## Day 7 — Family calls and voice messages
 
-- [ ] Verify camera denial, missed calls, and message confirmation.
+- [x] Implement the simulated call and voice-message flows; Android permission smoke test remains.
 
 ## Day 8 — Bills and payment undo
 
-- [ ] Verify daily limit, receipts, and undo before commit.
+- [x] Implement four simulated bills, read-back, family approval threshold, and undo; route remains fully simulated.
 
 ## Day 9 — Family dashboard and synchronization
 
-- [ ] Verify opt-in sharing and updates across tabs and devices.
+- [x] Add consent-based dashboard and category-only sync; pairing and approval actions remain future tasks.
 
 ## Day 10 — Scam Shield
 
-- [ ] Test 15 Armenian/Russian messages and verify alerts.
+- [x] Add weighted rules, 15 localized examples, an amber warning, safe sample outcomes, and consented family alerts.
 
 ## Day 11 — Calm Mode
 
-- [ ] Verify triggers, countdown, cancellation and family release.
+- [x] Implement home/voice triggers, 20-second cancelable countdown, family alert, and release acknowledgement.
+- [ ] Manually verify full family flow across two devices.
 
 ## Day 12 — Camera and OCR
 
-- [ ] Verify six samples and Armenian, Russian and English OCR.
+- [x] Add six language-labeled samples and browser TextDetector language hints.
+- [ ] Verify live Armenian, Russian, and English OCR; no OCR engine is bundled and browser support is unconfirmed.
 
 ## Day 13 — Document summaries
 
-- [ ] Verify deterministic fallback, low confidence and medication wording.
+- [x] Test deterministic summary fallback, low-confidence handling, and safe medicine wording.
+- [ ] Review with older readers and real documents.
 
 ## Day 14 — Medicine and simulated services
 
-- [ ] Verify reminders, missed alerts and appointment undo.
+- [x] Test reminder timing and implement missed alerts plus simulated appointment undo.
+- [ ] Verify timed reminders on Android; there is no OS-level alarm.
 
 ## Day 15 — SOS, check-in and Memory Log
 
-- [ ] Verify progress, noon alert, secret refusal and pause sharing.
+- [x] Test progress/noon privacy rules, private-memory refusal, and the visible sharing pause control.
+- [ ] Review with older readers.
 
 ## Day 16 — Demo controls and presenter view
 
-- [ ] Run four scenarios side by side and verify reset.
+- [x] Add four presenter scenarios and a confirmed reset that preserves private notes.
+- [ ] Rehearse the scenarios and manually verify reset on the presentation device.
 
 ## Day 17 — Study logging and consent
 
-- [ ] Verify coded sessions, timers and touch/voice events.
+- [x] Test consent/code gating, active timer behavior, and category-only touch/voice/navigation logging.
+- [ ] Run a real consented session and check device behavior.
 
 ## Day 18 — SUS, study charts and CSV
 
-- [ ] Verify score calculation and exports.
+- [x] Test SUS score calculation, aggregate metrics, and coded CSV export.
+- [ ] Review wording/export with participants.
 
 ## Day 19 — Android, offline and accessibility audit
 
-- [ ] Run Lighthouse and Playwright; verify 360–430 px and tablet.
+- [x] Add 360–430 px/tablet breakpoints and reduced-motion support; run build/type/service-worker checks.
+- [ ] Run Lighthouse/Playwright and visual Android/tablet review; those tools/devices are unavailable here.
 
 ## Day 20 — Defense rehearsal and delivery
 
-- [ ] Rehearse live, capture screenshots and document measured limitations.
+- [x] Document a reproducible five-minute walkthrough and measured/unmeasured limitations.
+- [ ] Rehearse live and capture real screenshots on the presentation device.
 

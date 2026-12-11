@@ -1,4 +1,5 @@
 # Day 1 — Scaffold, tokens, bilingual Home and routes
 
-- [ ] Verify six fixed tiles, tap sizes, navigation and mock API.
-- [ ] Run the changed flow and relevant tests. Record results and blockers.
+- [x] Verify the six fixed tile keys, translation presence, and design choice limit with `tokens.test.ts`.
+- [x] Run the production build and unit suite.
+- [ ] Manually verify tap targets, all route navigation, and the mock API on the target browser.
