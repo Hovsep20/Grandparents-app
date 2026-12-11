@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* { box-sizing: border-box; }
+html.large { font-size: 120%; }
+body { margin: 0; background: #f2ebdd; font-family: "Noto Sans Armenian", "Segoe UI", sans-serif; }
+.shell { max-width: 760px; margin: auto; min-height: 100dvh; color: var(--ink); background: var(--paper); font-size: var(--body); line-height: var(--line); }
+header { display: flex; padding: 0 16px; align-items: center; justify-content: space-between; border-bottom: 1px solid #ded5c3; }
+a, button { color: inherit; font: inherit; }
+header a, button { min-height: var(--tap); min-width: var(--tap); display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+a { text-decoration: none; }
+button { cursor: pointer; border: 1px solid #9ba99e; border-radius: 18px; background: #e5eddf; padding: 0 16px; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #834600; outline-offset: 3px; }
+a:active, button:active { box-shadow: inset 0 0 0 3px currentColor; }
+main { padding: 16px 14px 125px; }
+.welcome { padding: 22px 16px; border-radius: 25px; background: #e5eddf; }
+h1, p { margin: 0; }
+h1 { font-size: var(--heading); margin: 5px 0; font-weight: 750; }
+.tile-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+.tile { min-height: var(--tile); display: flex; flex-direction: column; justify-content: center; align-items: start; padding: 12px; gap: 12px; border: 1px solid #d0c7b5; border-radius: 22px; font-weight: 700; overflow-wrap: anywhere; }
+.tile span { padding: 9px; border-radius: 14px; background: #e5eddf; }
+.tile:nth-child(3n) span { background: #fae5ba; }
+footer { position: fixed; inset: auto 0 0; background: var(--paper); max-width: 760px; margin: auto; padding: 10px 14px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid #ded5c3; }
+.microphone { width: 100%; background: var(--ink); color: #fffaf0; font-weight: 700; }
+.panel { padding: 16px; margin-bottom: 14px; border-radius: 20px; background: #f5eddf; }
+.panel button { margin: 8px 8px 8px 0; }
+input { display: block; min-height: var(--tap); font: inherit; width: 100%; border: 1px solid currentColor; border-radius: 12px; padding: 8px; }
