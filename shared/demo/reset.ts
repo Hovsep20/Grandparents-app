@@ -11,5 +11,6 @@ export function demoResetKeys(at = new Date()) {
     'tatik-checkin-days-v1',
     'tatik-family-chat-v1',
     'tatik-payments-v1',
+    'tatik-health-v1',
   ]
 }

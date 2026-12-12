@@ -118,3 +118,14 @@ Each day ends with a runnable demo, tests for changed behavior, and a note in DE
 - [x] Unusual-amount warning, working family approval above the daily limit, receipts with Send to family, earlier months.
 - [x] Voice commands for pay (opens confirm), how much to pay, and card balance.
 - [ ] Test with older adults whether the unusual-amount warning and the approval wait are understood.
+
+## Medicine and health
+
+- [x] Health page (illnesses, allergies, own medicines with times and pills left, doctor, problems) and a daily diary (feeling, blood pressure, pulse, sugar, symptoms).
+- [x] Today hub with connected suggestions, dose marking with undo, missed-dose alert to family, and a Home badge.
+- [x] Simulated pharmacy search: nearest open, cheapest, reserve or deliver, send to family, restock pills.
+- [x] Medicine helper: offline guide with personal warnings and emergency signs, plus a short local Qwen answer.
+- [x] Voice commands for readings, "I took my medicine", where to buy, and medicine questions.
+- [ ] Have a pharmacist or doctor review the medicine texts, interaction rules and advice thresholds.
+- [ ] Test with older adults whether the suggestions are understood and the dose buttons are used correctly.
+

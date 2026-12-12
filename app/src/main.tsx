@@ -21,7 +21,16 @@ import { FamilyDashboard } from './features/FamilyDashboard'
 import { ScamShield } from './features/ScamShield'
 import { CalmMode, isCalmTrigger } from './features/CalmMode'
 import { DocumentReader } from './features/DocumentReader'
-import { MedicineReminders, ServicePlanner } from './features/CareFlows'
+import { ServicePlanner } from './features/CareFlows'
+import { MedicineToday } from './features/medicine/MedicineToday'
+import { MedicineFind } from './features/medicine/MedicineFind'
+import { MedicineAsk } from './features/medicine/MedicineAsk'
+import { MedicineProfile } from './features/medicine/MedicineProfile'
+import { MedicineDiary } from './features/medicine/MedicineDiary'
+import { healthVoice } from './features/medicine/voice'
+import { useMedicineDue } from './features/medicine/store'
+import { useNow } from './features/medicine/common'
+import { parseHealthCommand } from '../../shared/health/health'
 import { PresenterView } from './features/PresenterView'
 import { recordStudyNavigation, recordStudyTouch, recordStudyVoice, StudyConsole } from './features/StudyConsole'
 import { sharingCommand } from '../../shared/voice/privacy'
@@ -76,6 +85,7 @@ function App() {
   const location = useLocation()
   const unreadChats = useUnreadCount()
   const billsDueSoon = useDueSoonCount()
+  const medicineDue = useMedicineDue(useNow(60_000))
   const navigate = useNavigate()
   const handleQuestion = (phrase: string) => {
     if (isCalmTrigger(phrase, language)) {
@@ -98,6 +108,13 @@ function App() {
       setInputOpen(false)
       if (payment.action === 'pay') navigate('/elder/bills', { state: { payBill: payment.billId } })
       return Promise.resolve(paymentAnswer(payment, language))
+    }
+    const health = parseHealthCommand(phrase)
+    if (health) {
+      setInputOpen(false)
+      const reply = healthVoice(health, language)
+      navigate(reply.to, { state: reply.state })
+      return Promise.resolve(reply.text)
     }
     return answerQuestion(phrase)
   }
@@ -123,16 +140,21 @@ function App() {
             const Icon = icons[index]
             return <Link className="tile" key={key} to={'/elder/' + key}><span><Icon size={30} aria-hidden="true" /></span>{t[key]}
               {key === 'family' && unreadChats > 0 && <em className="tile-badge">{unreadChats} {language === 'hy' ? 'նոր' : 'новых'}</em>}
-              {key === 'bills' && billsDueSoon > 0 && <em className="tile-badge tile-badge-soon">{billsDueSoon} {language === 'hy' ? 'շուտով' : 'скоро'}</em>}</Link>
+              {key === 'bills' && billsDueSoon > 0 && <em className="tile-badge tile-badge-soon">{billsDueSoon} {language === 'hy' ? 'շուտով' : 'скоро'}</em>}
+              {key === 'medicine' && medicineDue > 0 && <em className="tile-badge tile-badge-soon">{language === 'hy' ? 'ժամն է' : 'пора'}</em>}</Link>
           })}</nav><button className="calm-entry" type="button" onClick={() => setCalmOpen(true)}><HeartPulse aria-hidden="true" />{language === 'hy' ? 'Հանգստության ռեժիմ' : 'Режим спокойствия'}</button></>} />
         {tiles.map((key) => <Route key={key} path={'/elder/' + key} element={key === 'paper'
           ? <DocumentReader language={language} />
-          : key === 'medicine' ? <MedicineReminders language={language} sharing={sharing} onToggleSharing={() => updateSharingPreference(!sharing)} />
+          : key === 'medicine' ? <MedicineToday language={language} voice={voice} speed={speed} sharing={sharing} />
             : key === 'services' ? <ServicePlanner language={language} />
           : key === 'family'
           ? <FamilyCalls labels={t} language={language} sharing={sharing} />
           : key === 'bills' ? <Payments language={language} voice={voice} speed={speed} sharing={sharing} />
             : key === 'help' ? <ScamShield labels={t} language={language} voice={voice} speed={speed} sharing={sharing} /> : panel(t[key])} />)}
+        <Route path="/elder/medicine/find" element={<MedicineFind language={language} voice={voice} speed={speed} sharing={sharing} />} />
+        <Route path="/elder/medicine/ask" element={<MedicineAsk language={language} voice={voice} speed={speed} sharing={sharing} />} />
+        <Route path="/elder/medicine/profile" element={<MedicineProfile language={language} voice={voice} speed={speed} sharing={sharing} />} />
+        <Route path="/elder/medicine/diary" element={<MedicineDiary language={language} voice={voice} speed={speed} sharing={sharing} onToggleSharing={() => updateSharingPreference(!sharing)} />} />
         <Route path="/elder/family/chat/:id" element={<FamilyChat language={language} voice={voice} speed={speed} sharing={sharing} autoRead={autoRead} />} />
         <Route path="/family" element={<FamilyDashboard labels={{ ...t, familyRelease: language === 'hy' ? 'Հաստատել, որ ընտանիքը արձագանքում է' : 'Подтвердить, что семья реагирует', familyEvents: {
           payment: t.eventPayment, 'payment-approval': t.eventPaymentApproval, 'voice-message': t.eventVoiceMessage,
