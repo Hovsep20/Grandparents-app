@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Mic, VolumeX } from 'lucide-react'
+import { Mic, VolumeX, Keyboard } from 'lucide-react'
 import { microphoneName, startRecorder } from './recorder'
 import { quietProblem, recognitionProblem, recognizeSpeech, type BrowserRecognizer } from './recognizer'
 import { speakOnDevice } from './speech'
@@ -179,7 +179,7 @@ export function VoiceInput({ labels, hold, language, voice, speed, onKeyboard, o
         }}>
         <Mic aria-hidden="true" size={30} />{active ? labels.stop : hold ? labels.hold : labels.mic}
       </button>
-      <button type="button" onClick={onKeyboard}>{labels.keyboard}</button>
+      <button type="button" className="voice-keyboard" onClick={onKeyboard}><Keyboard aria-hidden="true" size={26} />{labels.keyboard}</button>
     </div>
   </>
 }

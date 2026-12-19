@@ -1,7 +1,7 @@
 import React, { useEffect, useState, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Camera, HeartPulse, House, Landmark, LifeBuoy, ReceiptText, Settings, Users } from 'lucide-react'
+import { Camera, Clock, CloudSun, HeartHandshake, HeartPulse, House, Landmark, LifeBuoy, ReceiptText, Settings, Users } from 'lucide-react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { design, tiles } from '../../shared/design-tokens'
@@ -10,7 +10,7 @@ import { ru } from '../../shared/strings/ru'
 import { isTimeQuestion } from '../../shared/voice/normalize'
 import { formatDate, formatTime } from '../../shared/i18n/dates'
 import { VoiceInput } from './voice/VoiceInput'
-import { VoiceCheck } from './voice/VoiceCheck'
+import { PrivacySettings, SettingsHome, VoiceSettings } from './features/SettingsPages'
 import { FamilyCalls } from './features/FamilyCalls'
 import { FamilyChat, useUnreadCount } from './features/FamilyChat'
 import { parseWriteCommand } from '../../shared/chat/family-tools'
@@ -54,6 +54,16 @@ function updateSharingPreference(enabled: boolean) {
   void publishFamilyEvent(enabled ? 'sharing-started' : 'sharing-paused', current.sharing)
 }
 const icons = [Users, ReceiptText, Camera, HeartPulse, Landmark, LifeBuoy]
+/** Long single words get a soft hyphen at a proper syllable break so tiles never split a word at random. */
+const tileLabel = (text: string) => text === 'Ծառայություններ' ? 'Ծառայու\u00ADթյուններ' : text
+/** Which section the current page belongs to: sets the section colour of icon chips and heading icons. */
+function sectionOf(path: string) {
+  if (path === '/family') return 'family'
+  const elder = path.match(/^\/elder\/([a-z]+)/)
+  if (elder) return elder[1]
+  if (/^\/(settings|admin|study)/.test(path)) return 'settings'
+  return 'home'
+}
 
 async function answerQuestion(phrase: string) {
   const { language } = usePreferences.getState()
@@ -129,20 +139,26 @@ function App() {
   } as CSSProperties
   const panel = (title: string) => <section className="panel"><h1>{title}</h1><p>{t.pending}</p></section>
   return <div className="shell" style={styles} onClickCapture={recordStudyTouch}>
-    <header><Link to="/" className="brand" aria-label={t.home}><House size={26} />{t.brand}</Link>
-      <Link to="/settings" className="settings" aria-label={t.settings}><Settings size={27} /></Link></header>
-    <main>
+    <header className="app-header">
+      <Link to="/" className="brand" aria-label={t.home}><span className="brand-mark" aria-hidden="true"><HeartHandshake size={26} /></span>
+        {location.pathname === '/' ? t.brand : <span className="brand-home"><House size={20} aria-hidden="true" />{t.home}</span>}</Link>
+      <Link to="/settings" className="settings" aria-label={t.settings}><span className="icon-circle"><Settings size={26} aria-hidden="true" /></span></Link>
+    </header>
+    <main data-accent={sectionOf(location.pathname)}>
       <Routes>
         <Route path="/" element={<>
-          <section className="welcome"><p>{formatDate(new Date(), language, { weekday: true, day: true })}</p>
-            <h1>{t.hello}</h1><p>{t.weather} · {formatTime(new Date())}</p></section>
+          <section className="welcome"><p className="welcome-date">{formatDate(new Date(), language, { weekday: true, day: true })}</p>
+            <h1>{t.hello}</h1>
+            <p className="welcome-meta"><span><CloudSun size={22} aria-hidden="true" />{t.weather}</span><span><Clock size={20} aria-hidden="true" />{formatTime(new Date())}</span></p></section>
           <nav className="tile-grid" aria-label={t.home}>{tiles.map((key, index) => {
             const Icon = icons[index]
-            return <Link className="tile" key={key} to={'/elder/' + key}><span><Icon size={30} aria-hidden="true" /></span>{t[key]}
+            return <Link className="tile" data-accent={key} key={key} to={'/elder/' + key}><span><Icon size={30} aria-hidden="true" /></span><span className="tile-label">{tileLabel(t[key])}</span>
               {key === 'family' && unreadChats > 0 && <em className="tile-badge">{unreadChats} {language === 'hy' ? 'նոր' : 'новых'}</em>}
               {key === 'bills' && billsDueSoon > 0 && <em className="tile-badge tile-badge-soon">{billsDueSoon} {language === 'hy' ? 'շուտով' : 'скоро'}</em>}
               {key === 'medicine' && medicineDue > 0 && <em className="tile-badge tile-badge-soon">{language === 'hy' ? 'ժամն է' : 'пора'}</em>}</Link>
-          })}</nav><button className="calm-entry" type="button" onClick={() => setCalmOpen(true)}><HeartPulse aria-hidden="true" />{language === 'hy' ? 'Հանգստության ռեժիմ' : 'Режим спокойствия'}</button></>} />
+          })}</nav><button className="calm-entry" data-accent="calm" type="button" onClick={() => setCalmOpen(true)}><HeartPulse size={28} aria-hidden="true" />
+            <span><strong>{language === 'hy' ? 'Հանգստության ռեժիմ' : 'Режим спокойствия'}</strong>
+              <small>{language === 'hy' ? 'Եթե անհանգիստ եք, Տատիկը կկապի ընտանիքի հետ' : 'Если тревожно, Татик свяжет с семьёй'}</small></span></button></>} />
         {tiles.map((key) => <Route key={key} path={'/elder/' + key} element={key === 'paper'
           ? <DocumentReader language={language} />
           : key === 'medicine' ? <MedicineToday language={language} voice={voice} speed={speed} sharing={sharing} />
@@ -165,46 +181,23 @@ function App() {
         } }} language={language} sharing={sharing} />} />
         <Route path="/admin" element={<PresenterView language={language} />} />
         <Route path="/study" element={<StudyConsole language={language} />} />
-        <Route path="/settings" element={<section className="panel"><h1>{t.settings}</h1>
-          <button onClick={switchLanguage}>{t.switchLanguage}</button>
-          <button aria-pressed={large} onClick={resize}>{t.bigger}</button><button aria-pressed={hold} onClick={toggleHold}>{t.holdSetting}</button>
-          <Link className="settings-link" to="/settings/voice">{t.voiceSetting}</Link>
-          <Link className="settings-link" to="/settings/privacy">{t.familyPrivacy}: {sharing ? t.sharingOn : t.sharingOff}</Link>
-          <Link className="settings-link" to="/admin">{t.admin}</Link>
-          <Link className="settings-link" to="/study">{language === 'hy' ? 'Օգտագործելիության ուսումնասիրություն' : 'Исследование удобства'}</Link>
-          <p>{t.demo}</p>
-        </section>} />
-        <Route path="/settings/voice" element={<section className="panel"><h1>{t.voiceSetting}</h1><Link className="settings-link" to="/settings">{t.settings}</Link>
-          <h2>{t.voiceSetting}</h2><div className="setting-options">
-            <button aria-pressed={voice === 'female'} onClick={() => setVoice('female')}>{t.femaleVoice}</button>
-            <button aria-pressed={voice === 'male'} onClick={() => setVoice('male')}>{t.maleVoice}</button>
-          </div>
-          <h2>{t.speedSetting}</h2><div className="setting-options">
-            <button aria-pressed={speed === 'slow'} onClick={() => setSpeed('slow')}>{t.slowSpeed}</button>
-            <button aria-pressed={speed === 'normal'} onClick={() => setSpeed('normal')}>{t.normalSpeed}</button>
-          </div>
-          <h2>{language === 'hy' ? 'Նոր հաղորդագրություններ' : 'Новые сообщения'}</h2><div className="setting-options">
-            <button aria-pressed={autoRead} onClick={toggleAutoRead}>{language === 'hy'
-              ? `Ավտոմատ կարդալ բարձրաձայն՝ ${autoRead ? 'միացված' : 'անջատված'}`
-              : `Читать вслух автоматически: ${autoRead ? 'вкл.' : 'выкл.'}`}</button>
-          </div>
-          <VoiceCheck language={language} voice={voice} speed={speed} /><p>{t.demo}</p>
-        </section>} />
-        <Route path="/settings/privacy" element={<section className="panel"><h1>{t.familyPrivacy}</h1><Link className="settings-link" to="/settings">{t.settings}</Link>
-          <button aria-pressed={sharing} onClick={() => updateSharingPreference(!sharing)}>{t.sharingToggle}: {sharing ? t.sharingOn : t.sharingOff}</button>
-          <p>{t.sharingConsent}</p><p>{t.demo}</p>
-        </section>} />
+        <Route path="/settings" element={<SettingsHome labels={t} language={language} large={large} hold={hold} voice={voice} speed={speed} sharing={sharing}
+          onLanguage={switchLanguage} onLarge={resize} onHold={toggleHold} />} />
+        <Route path="/settings/voice" element={<VoiceSettings labels={t} language={language} voice={voice} speed={speed} autoRead={autoRead}
+          onVoice={setVoice} onSpeed={setSpeed} onAutoRead={toggleAutoRead} />} />
+        <Route path="/settings/privacy" element={<PrivacySettings labels={t} sharing={sharing} onSharing={() => updateSharingPreference(!sharing)} />} />
       </Routes>
-      {inputOpen && <section className="panel">
+      {inputOpen && <section className="panel ask-panel" aria-label={t.write}>
         <form onSubmit={(event) => {
           event.preventDefault()
           const phrase = String(new FormData(event.currentTarget).get('phrase')).trim()
           if (!phrase) { setAnswer(t.write); return }
           void handleQuestion(phrase).then(setAnswer)
         }}>
-          <label htmlFor="phrase">{t.write}</label><input id="phrase" name="phrase" />
-          <button>{t.send}</button><button type="button" onClick={() => setInputOpen(false)}>{t.close}</button>
-        </form><p role="status">{answer}</p>
+          <label htmlFor="phrase">{t.write}</label><input id="phrase" name="phrase" autoComplete="off" />
+          <div className="confirm-actions"><button className="yes-button">{t.send}</button>
+            <button type="button" className="no-button" onClick={() => setInputOpen(false)}>{t.close}</button></div>
+        </form><p role="status" className="ask-answer">{answer}</p>
       </section>}
       {calmOpen && <CalmMode language={language} sharing={sharing} onClose={() => setCalmOpen(false)} />}
     </main>

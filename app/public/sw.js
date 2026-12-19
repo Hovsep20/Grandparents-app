@@ -1,4 +1,4 @@
-const shell = 'tatik-shell-v2'
+const shell = 'tatik-shell-v3'
 const audioCache = 'tatik-fixed-audio-v1'
 const fixedAudio = ['hy', 'ru'].flatMap(language =>
   ['greeting', 'notHeard', 'scamCode', 'calmMode'].flatMap(phrase =>
@@ -11,6 +11,7 @@ self.addEventListener('install', (event) => {
     if (!response.ok) throw new Error('App shell unavailable')
     const html = await response.clone().text()
     await cache.addAll(['/manifest.webmanifest', '/icon-192.png', '/icon-512.png',
+      '/fonts/noto-sans-armenian-armenian.woff2', '/fonts/noto-sans-armenian-latin.woff2', '/fonts/noto-sans-cyrillic.woff2',
       ...Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), match => match[1])])
     await cache.put('/', response)
     const audio = await caches.open(audioCache)
