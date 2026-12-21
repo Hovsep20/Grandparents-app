@@ -1,0 +1,6 @@
+<svg viewBox='0 0 64 64' width='512' xmlns='http://www.w3.org/2000/svg' height='512' style='display:block;flex:none'>
+<path d='M14 6 H50 A14 14 0 0 1 64 20 V36 A14 14 0 0 1 50 50 H26 L13 61 L15 50 H14 A14 14 0 0 1 0 36 V20 A14 14 0 0 1 14 6 Z' fill='#183a2c'/>
+<text x='31' y='40' text-anchor='middle' font-family='Noto Sans Armenian' font-weight='800' font-size='30' fill='#fffaf0'>Տ</text>
+<path d='M47 21 q4 7 0 14' stroke='#c98a3b' stroke-width='3' fill='none' stroke-linecap='round'/>
+<path d='M52.5 17 q6.5 11 0 22' stroke='#c98a3b' stroke-width='3' fill='none' stroke-linecap='round' opacity='.6'/>
+</svg>
